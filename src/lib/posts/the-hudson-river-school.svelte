@@ -48,8 +48,7 @@
     as not only glorious and beautiful, but also spiritual and divine.
 </p>
 <p>
-    When I look at these paintings, wearing my goggles of modernity,
-    I see a frontier being tamed.
+    When you look at these paintings, you see a frontier being tamed.
     The old ways of a native people, gone. 
     Rapidly displaced and replaced by the Westward expansion.
     Their land, its beauty and divinity, forever changed.
