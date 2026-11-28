@@ -9,7 +9,8 @@
 </script>
 
 <p>
-    I've collected all eight blog posts from my old technical blog on Hashnode when I still did control systems theory.
+    I've collected all eight blog posts from my old technical blog on Hashnode.
+    These were written when I was still studying control theory.
     I've archived them here as HTML files:
 </p>
 <p>
