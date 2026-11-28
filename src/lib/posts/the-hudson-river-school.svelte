@@ -87,20 +87,11 @@
     Right now, I am indifferent about all this.
     I barely write any theorems, lemmas, propositions, or proofs.
     My work is heavily reliant on experimental observations anyway.
-    But like many, I can't help to think that we're losing something beautiful.
+    But like many, I can't help to think that we're losing something.
 </p>
 <p>
 <br/>
     //  Sackarias<br/>
     Stockholm
 <br/>
-</p>
-
-<p>
-Further reading:
-</p>
-<p>
-<a href="https://www-images.lacma.org/s3fs-public/module-uploads/E4E_HRSConsolidated-compressed.pdf">
-Nature and the American Vision: The Hudson River School
-</a>
 </p>
