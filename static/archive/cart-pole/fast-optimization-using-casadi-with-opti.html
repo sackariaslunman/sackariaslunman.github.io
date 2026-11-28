@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Fast Optimization using CasADi with Opti</title>
+<style>
+/* Old-school blog layout: plain grey page, bordered white box, underlined links, no tracking or shadows. No remote fonts. */
+:root {
+    font-family: Verdana, Arial, sans-serif;
+    color: #333333;
+    background-color: #8f9488;
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.2  0 0 0 0 0.25  0 0 0 0 0.2  0 0 0 0.35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 9px);
+    font-synthesis: none;
+    --paper: #ffffff;
+    --ink: #222222;
+    --muted: #666666;
+    --accent: #005c31;
+    --accent-dark: #003d20;
+    --rule: #bbbbbb;
+    --wash: #eeeeea;
+    --title: Georgia, 'Times New Roman', serif;
+    --sans: Verdana, Arial, sans-serif;
+    --mono: Consolas, 'Courier New', monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-size: 13px; line-height: 1.6; }
+::selection { background: #d8e4d3; color: #182d23; }
+a { color: var(--accent); text-decoration: underline; }
+a:hover { color: var(--accent-dark); }
+a:focus-visible, button:focus-visible { outline: 1px dotted var(--accent); outline-offset: 2px; }
+main:focus { outline: none; }
+button, input { font: inherit; }
+h1, h2, h3, p, figure { margin: 0; }
+h1, h2, h3 { font-family: var(--title); font-weight: bold; line-height: 1.25; }
+h1 { font-size: 26px; color: var(--ink); }
+h2 { font-size: 19px; }
+h3 { font-size: 16px; }
+img, svg { max-width: 100%; }
+
+.site-shell { max-width: 960px; margin: 16px auto; background: var(--paper); border: 1px solid #555555; }
+
+.site-header { position: relative; overflow: hidden; text-align: center; padding: 56px 30px 44px; border-bottom: 1px solid var(--rule); background: #4a5246; }
+.site-title { position: relative; z-index: 1; display: inline-block; font-family: var(--title); font-size: 40px; font-weight: bold; color: #ffffff; text-shadow: 1px 2px 3px rgba(0, 0, 0, 0.6); }
+.site-title:hover { color: #f2f2e6; }
+.site-tagline { position: relative; z-index: 1; margin-top: 4px; font: italic 13px/1.5 var(--title); color: #f2f2e6; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.6); }
+
+.main-nav { display: flex; justify-content: center; gap: 0; padding: 4px 0; background: #e6e8e1; border-bottom: 1px solid var(--rule); }
+.main-nav a { display: flex; align-items: center; min-height: 30px; padding: 0 14px; color: var(--accent); font: bold 13px/1 var(--sans); text-decoration: underline; }
+.main-nav a + a { border-left: 1px solid var(--rule); }
+.main-nav a:hover { color: var(--accent-dark); }
+.main-nav a[aria-current='page'] { color: var(--ink); text-decoration: none; }
+
+.content-grid { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; padding: 24px 28px 18px; }
+main { min-width: 0; min-height: 60vh; }
+.sidebar { font: 12px/1.6 var(--sans); color: var(--muted); border-left: 1px dotted var(--rule); padding-left: 22px; }
+.widget { margin-bottom: 22px; }
+.widget-title { font: bold 13px/1.3 var(--sans); color: var(--ink); margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+.widget p { margin-bottom: 8px; }
+.widget-list { list-style: square; margin: 0; padding-left: 18px; }
+.widget-list li { padding: 2px 0; }
+
+.site-footer { border-top: 1px solid var(--rule); padding: 12px 28px 14px; text-align: center; font: 11px/1.6 var(--sans); color: var(--muted); }
+
+.skip-link { position: fixed; top: 8px; left: 8px; padding: 6px 12px; background: var(--ink); color: white; z-index: 10; transform: translateY(-180%); font-family: var(--sans); }
+.skip-link:focus { transform: translateY(0); }
+
+.eyebrow { display: block; font: 11px/1.6 var(--sans); color: var(--muted); }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font: 11px/1.6 var(--sans); }
+.badge { display: inline-block; padding: 0 4px; border: 1px solid #999999; color: #444444; font: 10px/1.5 var(--sans); }
+.inline-link { font: 13px/1.5 var(--sans); }
+
+.page-title { padding-bottom: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
+.page-title h1 { font-size: 26px; }
+
+.section-label { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; border-bottom: 1px solid var(--rule); padding-bottom: 4px; margin-bottom: 16px; }
+.section-label h2 { font: bold 14px/1.3 var(--sans); }
+
+.post-list { list-style: none; margin: 0; padding: 0; }
+.post-entry { padding: 0 0 18px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
+.post-entry:last-child { border-bottom: none; }
+.post-entry h2 { font-size: 20px; margin: 4px 0 6px; }
+.post-entry h2 a { color: var(--ink); }
+.post-entry p { font-size: 13px; color: var(--muted); max-width: 620px; }
+.post-entry .inline-link { margin-top: 6px; display: inline-block; }
+
+.prose { max-width: 650px; font: 15px/1.7 Georgia, 'Times New Roman', serif; }
+.prose p + p { margin-top: 14px; }
+.prose h2 { margin: 30px 0 12px; font-size: 20px; }
+.prose h3 { margin: 22px 0 10px; }
+.prose ul { padding-left: 22px; }
+.prose li + li { margin-top: 6px; }
+.prose blockquote { margin: 22px 0; padding: 10px 16px; border-left: 3px solid #999999; background: var(--wash); color: #333333; font-style: italic; }
+.prose code { font-family: var(--mono); font-size: 0.85em; background: var(--wash); padding: 0 3px; }
+.prose figure { margin: 24px 0; }
+.prose figcaption { font: 11px/1.6 var(--sans); color: var(--muted); margin-top: 8px; }
+
+@media (max-width: 800px) {
+    .content-grid { grid-template-columns: 1fr; gap: 22px; padding: 20px 18px 14px; }
+    .sidebar { border-left: none; padding-left: 0; border-top: 1px dotted var(--rule); padding-top: 16px; }
+    .site-header { padding: 20px 18px 14px; }
+    .site-title { font-size: 32px; }
+    .site-footer { padding-inline: 18px; }
+}
+@media (max-width: 560px) {
+    .site-shell { margin: 0; border-width: 0; }
+    .main-nav a { padding: 0 8px; font-size: 12px; }
+    .site-title { font-size: 26px; }
+    h1 { font-size: 22px; }
+    .post-entry h2 { font-size: 18px; }
+}
+@media print {
+    :root { background: white; color: black; }
+    .site-shell { max-width: none; margin: 0; border: none; }
+    .main-nav, .sidebar, .site-footer, .skip-link { display: none; }
+    .content-grid { display: block; padding: 0; }
+    a { color: inherit; }
+    h2, h3 { break-after: avoid; }
+}
+
+.content-grid { grid-template-columns: minmax(0, 1fr); }
+.prose { max-width: none; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="site-shell">
+    <header class="site-header">
+        <p class="site-title">Sackarias' Technical Blog</p>
+    </header>
+    <div class="content-grid">
+        <main id="main-content" tabindex="-1">
+            <article class="post" id="fast-optimization-using-casadi-with-opti">
+                <p class="dateline">August 6, 2023 · 8 min read</p>
+                <h2 class="post-title">Fast Optimization using CasADi with Opti</h2>
+                <div class="post-body prose">
+<figure><img src="../../images/cart-pole/9151f93c-b294-41c2-bb14-24a354e68565.gif" alt="Fast Optimization using CasADi with Opti"/></figure>
+<p>Welcome back! Last time, we combined trajectory optimization with LQR stabilization that successfully managed the swing-up maneuver with two inverted pendulums. However, the computing time using our home-grown direct collocation algorithm was (unsurprisingly) high. Don't worry, in this article, we will make the trajectory solver ~100 times faster. For example, the trajectory in the cover image only took ~2.5 seconds to finish! But first, we'll go over some revisions to the dynamics of the model.</p>
+<h2>Switching to Stepper Motors</h2>
+<p>At the moment, me and a friend (mostly my friend) are assembling the hardware for the cart-pole system. After some thinking and testing, the DC motor we had planned to use is not up to par. It can provide enough angular velocity and torque for the swing-up maneuver, but it lacks the precision needed to accurately balance the inverted pendulums and provide accurate feedback control. Therefore, we decided to switch to a stepper motor instead. Stepper motors have the complete opposite strengths and weaknesses. They have high precision control, but they can lack speed and torque. However, the one that we have should be sufficient for our needs.</p>
+<p>Introducing a stepper motor simplifies the dynamics of the system. Similar to the triple pendulum system of Glück et al. [1], we have assumed that there is an ideal velocity and acceleration control of the motor. Using this property, we can choose the angular acceleration of the cart as the control variable <em>u</em>. Therefore, as long as the stepper motor can provide enough torque, the dynamics simplify to:</p>
+<p><figure><img src="../../images/cart-pole/5a705567-968f-46a7-82c5-8b52b29d1bb6.png" alt=""/></figure>
+</p>
+<p><figure><img src="../../images/cart-pole/7ec02a8d-06fc-4b85-9bf0-ec44c2e1083c.png" alt=""/></figure>
+</p>
+<p>The states of the system remain the same, but the symbols of the position, velocity and acceleration of the cart have changed to <em>s</em>. The previous equation that described the cart's acceleration has also been rewritten to describe the output torque of the stepper motor. This equation is used as a constraint in the trajectory solver.</p>
+<p><figure><img src="../../images/cart-pole/c0186d48-353c-4dee-a62d-e8673cc93de3.png" alt=""/></figure>
+</p>
+<p><figure><img src="../../images/cart-pole/55785a27-8d5e-4565-a50c-447de7ed82db.png" alt=""/></figure>
+</p>
+<p>These changes are reflected in the code. There is a new class with a way too long name called <code>CartPoleStepperMotorSystem</code> with updated methods, including a new method called <code>constrain_states</code> which returns the output torque of the motor given a state and control. As always, <a href="https://github.com/sackariaslunman/inverted-pendulum">the code is available on GitHub</a>.</p>
+<pre><code>...
+    def constraint_states(self, state: np.ndarray, control: np.ndarray) -&gt; np.ndarray:
+        d_s = state[1]
+        dd_s = control[0]
+        thetas = state[2::2]
+        d_thetas = state[3::2]
+        sum1 = sum(self.ms*sin(thetas)*cos(thetas))
+        sum2 = sum(self.ms*(self.ls/2)*d_thetas**2*sin(thetas))
+        sum3 = sum((self.u_ps*d_thetas*cos(thetas))/(self.ls/2))
+        sum4 = sum(self.ms*cos(thetas)**2)
+        f = 3/7*(self.g*sum1-7/3*(sum2-self.cart.u_c*d_s)-sum3-(sum4-7/3*self.M)*dd_s)
+        torque = f*self.motor.r
+        return np.array([torque])
+...
+</code></pre>
+<h2>Updated Trajectory Solver</h2>
+<p>Using the updated dynamics, we are ready to upgrade our solver using an external library that is already fast and optimized. A popular choice in the industry is CasADi, which is "an open-source software framework for numerical optimization" [2]. CasADi can be written in C++, Matlab/Octave and Python and is quite complex. To address this issue, CasADi released Opti which simplifies the syntax of creating and solving nonlinear programs, which is what we'll use since it provides a gentler learning curve.</p>
+<p>The code we'll write is specifically made for the <code>CartPoleStepperMotorSystem</code> and is not abstracted for any dynamical system, unlike our previous <code>DirectCollocation</code> class. The aptly named <code>CartPoleStepperMotorDirectCollocation</code> class has a constructor that takes in the number of discrete points of the trajectory to output (<code>N</code>), the number of collocation points that will be used for the spline (<code>N_collocation</code>), the system and the tolerance of the optimizer. The constructor then calls the method <code>calculate_jacobian()</code>, which constructs the jacobian of the dynamics, which will be discussed later in the part about linearization. The class also has its own methods for calculating the dynamics and constraints.</p>
+<pre><code>import numpy as np
+from scipy.interpolate import CubicSpline #type: ignore
+from .cartpolesystem import CartPoleStepperMotorSystem
+import casadi as ca
+class CartPoleStepperMotorDirectCollocation():
+    def __init__(self, N: int, N_collocation: int, system: CartPoleStepperMotorSystem, tolerance=1e-6):
+        self.N = N
+        self.N_collocation = N_collocation
+        self.N_states = system.num_states
+        self.N_controls = system.num_controls
+        self.tolerance = tolerance
+        self.system = system
+        self.calculate_jacobian()
+    def differentiate(self, x, u):
+        d_s = x[1]
+        dd_s = u[0]
+        next_x = [0 for _ in range(self.system.num_states)]
+        next_x[0] = d_s
+        next_x[1] = dd_s
+        for i in range(self.system.num_poles):
+            theta = x[2+2*i]
+            d_theta = x[3+2*i]
+            u_p = self.system.u_ps[i]
+            l = self.system.ls[i]
+            m = self.system.ms[i]
+            dd_theta = 3/(7*l/2)*(self.system.g*ca.sin(theta)-dd_s*ca.cos(theta)-u_p*d_theta/(m*l/2))
+            next_x[2+2*i] = d_theta
+            next_x[3+2*i] = dd_theta
+        return next_x
+    def constraint_states(self, x, u):
+        d_s = x[1]
+        dd_s = u[0]
+        sum1 = 0
+        sum2 = 0
+        sum3 = 0
+        sum4 = 0
+        for j in range(self.system.num_poles):
+            theta = x[2+2*j]
+            d_theta = x[3+2*j]
+            l = self.system.ls[j]
+            m = self.system.ms[j]
+            u_p = self.system.u_ps[j]
+            sum1 += m*ca.sin(theta)*ca.cos(theta)
+            sum2 += m*l/2*d_theta**2*ca.sin(theta)
+            sum3 += u_p*d_theta*ca.cos(theta)/(l/2)
+            sum4 += m*ca.cos(theta)**2
+        f = 3/7*(self.system.g*sum1-7/3*(sum2-self.system.cart.u_c*d_s)-sum3-(sum4-7/3*self.system.M)*dd_s)
+        torque = f*self.system.motor.r
+        return np.array([torque])
+</code></pre>
+<p>In the method <code>make_solver</code>, the first thing we do is to create an opti object using <code>ca.Opti()</code>. We then create the state and control variables in each collocation point using <code>opti.variable()</code> whose values will be optimized. Using the initial guess <code>x0</code> and final state <code>r</code>, an initial guess is made, the objective function is set, and equality and inequality constraints are added using methods that will be described later. Using <code>opti.solver("ipopt")</code>, the solver is activated using the algorithm IPOPT, a popular nonlinear optimization algorithm. The final optimized values are then extracted and splines of the state and control trajectories are returned.</p>
+<pre><code>    def make_solver(self, end_time: float, x0, r, x_guess = np.array([]), u_guess = np.array([])):
+        self.opti = ca.Opti()   
+        self.xs = self.opti.variable(self.N_collocation,self.system.num_states)
+        self.us = self.opti.variable(self.N_collocation,self.system.num_controls)
+        self.h = end_time/self.N_collocation
+        self.end_time = end_time
+        self.x0 = x0
+        self.r = r
+        self.make_guess(x0, r, x_guess, u_guess)
+        self.set_objective_function()
+        self.set_eq_constraints()
+        self.set_ineq_constraints()
+        self.opti.solver("ipopt")
+        sol = self.opti.solve()
+        x_optimal_raw = sol.value(self.xs)
+        u_optimal_raw = sol.value(self.us)
+        time_collocation = np.linspace(0, self.end_time, self.N_collocation)
+        time = np.linspace(0, self.end_time, self.N)
+        states = np.vstack([
+            CubicSpline(time_collocation, s_row)(time) for s_row in x_optimal_raw.T
+        ]).T
+        controls = np.vstack(np.interp(time, time_collocation, u_optimal_raw))
+        return states, controls
+</code></pre>
+<p>The <code>make_guess</code> method works very similarly to the one in the <code>DirectCollocation</code> class. The only difference is that the guesses are automatically set in the method to be the initial values of the variables using <code>opti.set_initial()</code>. In the <code>set_objective_function</code>, the sums of squares objective function of the control signal is added. Here, since this function isn't called for every iteration, we can afford to use for-loops without slowing down the code, since this method is only called once. The objective function is added using <code>opti.minimize(obj)</code> where <code>obj</code> is the objective to minimize.</p>
+<pre><code>    def make_guess(self, x0: np.ndarray, r: np.ndarray, x_guess: np.ndarray, u_guess: np.ndarray) -&gt; tuple[np.ndarray, np.ndarray]:
+        self.x0 = x0
+        self.r = r
+        if x_guess.size == 0 or u_guess.size == 0:
+            x_guess = np.linspace(x0, r, self.N_collocation)
+            u_guess = np.zeros((self.N_collocation, self.system.num_controls))
+        self.x_guess = x_guess
+        self.u_guess = u_guess
+        self.opti.set_initial(self.xs, x_guess)
+        self.opti.set_initial(self.us, u_guess)
+        return x_guess, u_guess
+    def set_objective_function(self):
+        obj = 0
+        for i in range(self.N_collocation-1):
+            obj += (self.us[i,0]**2+self.us[i+1,0]**2)*self.h/2
+        self.opti.minimize(obj)
+</code></pre>
+<p>Constraints, both equality and inequality, are added using <code>opti.subject_to()</code>. In the <code>set_eq_constraints</code>, the initial and final state constraints are added. The equality constraints on the angles of the pendulums look a bit strange. The equations make sure that if the difference between the angle and the goal angle is a multiple of 2π, it is allowed. Similarly, the <code>set_ineq_constraints</code> adds the dynamic constraints, the lower and upper bounds of the variables, as well as the torque constraint.</p>
+<pre><code>    def set_eq_constraints(self):
+        self.opti.subject_to(self.xs[0,0] == self.x0[0])
+        self.opti.subject_to(self.xs[-1,0] == self.r[0])
+        self.opti.subject_to(self.xs[0,1] == self.x0[1])
+        self.opti.subject_to(self.xs[-1,1] == self.r[1])
+        for i in range(self.system.num_poles*2):
+            if i % 2 == 0:
+                self.opti.subject_to(ca.arctan2(ca.sin(self.x0[i+2]-self.xs[0,i+2]),ca.cos(self.x0[i+2]-self.xs[0,i+2])) == 0)
+                self.opti.subject_to(ca.arctan2(ca.sin(self.r[i+2]-self.xs[-1,i+2]),ca.cos(self.r[i+2]-self.xs[-1,i+2])) == 0)
+            else:
+                self.opti.subject_to(self.xs[0,i+2] == self.x0[i+2])
+                self.opti.subject_to(self.xs[-1,i+2] == self.r[i+2])
+    def set_ineq_constraints(self):
+        for i in range(self.N_collocation):
+            s = self.xs[i,0]
+            last_s = self.xs[i-1,0]
+            d_s = self.xs[i,1]
+            last_d_s = self.xs[i-1,1]
+            dd_s = self.us[i,0]
+            last_dd_s = self.us[i-1,0]
+            self.opti.subject_to(self.opti.bounded(self.system.state_lower_bound[0]+self.system.state_margin[0],s,self.system.state_upper_bound[0]-self.system.state_margin[0]))
+            self.opti.subject_to(self.opti.bounded(self.system.state_lower_bound[1]+self.system.state_margin[1],d_s,self.system.state_upper_bound[1]-self.system.state_margin[1]))
+            d_x = self.differentiate(self.xs[i,:],self.us[i,:])
+            last_d_x = self.differentiate(self.xs[i-1,:],self.us[i-1,:])
+            if i &gt; 0:
+                self.opti.subject_to((d_s+last_d_s)*self.h/2 == (s-last_s)) 
+                self.opti.subject_to((dd_s+last_dd_s)*self.h/2 == (d_s-last_d_s)) 
+                for j in range(self.system.num_poles):
+                    theta = self.xs[i,2+2*j]
+                    last_theta = self.xs[i-1,2+2*j]
+                    d_theta = self.xs[i,3+2*j]
+                    last_d_theta = self.xs[i-1,3+2*j]
+                    dd_theta = d_x[3+2*j]
+                    last_dd_theta = last_d_x[3+2*j]
+                    self.opti.subject_to((d_theta+last_d_theta)*self.h/2 == (theta-last_theta))
+                    self.opti.subject_to((dd_theta+last_dd_theta)*self.h/2 == (d_theta-last_d_theta))
+            constraint_state = self.constraint_states(self.xs[i,:],self.us[i,:])
+            f = constraint_state[0]
+            torque = f*self.system.motor.r
+            self.opti.subject_to(self.opti.bounded(self.system.motor.torque_bounds[0]*(1-self.system.motor.torque_margin),torque,self.system.motor.torque_bounds[1]*(1-self.system.motor.torque_margin))) #type: ignore
+</code></pre>
+<h2>Updated Linearization</h2>
+<p>The previous linearization algorithm used SymPy which is written in pure Python. Since Python is pretty slow, linearizing the dynamics along an entire trajectory can take up to 10 seconds, which is not desirable. To linearize the dynamics, we will use the standard CasADi syntax. We first create symbolic state and control variables (<code>x_vars</code> and <code>u_vars</code> respectively) using <code>ca.SX.sum(name_of_var)</code>. Using <code>differentiate()</code> we can get the dynamic equations (<code>eqs)</code>. We then vertically concrete <code>x_vars</code> and <code>u_vars</code>, as well as the dynamic equations, using <code>ca.vertcat()</code>, which places the elements in a row. The Jacobian (<code>J</code>) can then be calculated using <code>ca.jacobian(eqs, vars)</code>.</p>
+<pre><code>import casadi as ca    
+...
+    def calculate_jacobian(self):
+        x_vars = []
+        x_vars.append(ca.SX.sym("s"))
+        x_vars.append(ca.SX.sym("d_s"))
+        for i in range(self.system.num_poles):
+            x_vars.append(ca.SX.sym(f"theta_{i}"))
+            x_vars.append(ca.SX.sym(f"d_theta_{i}")) 
+        u_vars = [ca.SX.sym("u")]
+        eqs = self.differentiate(x_vars, u_vars)
+        vars = x_vars + u_vars
+        vars = ca.vertcat(*vars)
+        eqs = ca.vertcat(*eqs)
+        J = ca.jacobian(eqs, vars)
+        self.J = J
+        self.vars = vars
+        self.eqs = eqs
+</code></pre>
+<p>Finally, the <code>linearize</code> method takes in the operating state and control values and substitutes these values in the Jacobian. The substituted Jacobian is then converted to a numeric matrix using <code>ca.DM()</code> and then to NumPy array. The A and B matrices of the linearized system can then be extracted.</p>
+<pre><code>    def linearize(self, x_vals: np.ndarray, u_vals: np.ndarray) -&gt; tuple[np.ndarray, np.ndarray]:
+        vals = ca.vertcat(*x_vals, *u_vals)
+        J_eval = ca.substitute(self.J, self.vars, vals)
+        J_eval_np = np.array(ca.DM(J_eval))
+        A = np.array(J_eval_np[:,:-1]).astype(np.float64)
+        B = np.vstack(np.array(J_eval_np[:,-1]).astype(np.float64))
+        return A, B
+</code></pre>
+<h2>Performance</h2>
+<p>Using two poles, a simulation time step of 0.005 seconds, 100 collocation points and a swing-up time of 5 seconds, the algorithm took 1.8 seconds to calculate the trajectory and 0.2 seconds to linearize and calculate the feedback gains along the trajectory. The resulting swing-up can be seen below. I'm really satisfied with how fast the algorithm is now. It's not fast enough for model-predictive control, but it is fast enough to calculate trajectories on the go.</p>
+<p><figure><img src="../../images/cart-pole/1623b376-c898-4d2b-9d9f-11e5183f7448.gif" alt=""/></figure>
+</p>
+<h2>Future Development</h2>
+<p>Next up, I'll focus on developing a nicer UI and a controller that can be used to send commands to the pendulum live. The goal is for the controller to be able to swing the pendulums to different equilibrium points on the go. This could example be to swing from the up-up position, where the first pendulum is pointing up and the second pendulum is pointing up, to the up-down position. For example, the cover image shows a triple pendulum going from the down-down-down position to the up-up-down position. That's all for now, I hope you enjoyed reading.</p>
+<p>-SL</p>
+<h3><a href="https://blog.sackarias.se/trajectory-stabilization-using-lqr">Previous part - Trajectory Stabilization using LQR</a></h3>
+References
+<p>[1] T. Glück, A. Eder, and A. Kugi, "Swing-up control of a triple pendulum on a cart with experimental validation," Automatica, vol. 49, no. 3, pp. 801-808, Elsevier, 2013, doi:10.1016/j.automatica.2012.12.006.</p>
+<p>[2] J.A.E. Andersson, J. Gillis, G. Horn, J.B. Rawlings, and M. Diehl, "CasADi - A software framework for nonlinear optimization and optimal control," Mathematical Programming Computation, vol. 11, no. 1, pp. 1-36, Springer, 2019, doi:10.1007/s12532-018-0139-4.</p>
+
+                </div>
+            </article>
+        </main>
+    </div>
+    <footer class="site-footer">
+        <p>© 2026 Sackarias Lunman</p>
+    </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Swing-Up of an Inverted Pendulum on a Cart</title>
+<style>
+/* Old-school blog layout: plain grey page, bordered white box, underlined links, no tracking or shadows. No remote fonts. */
+:root {
+    font-family: Verdana, Arial, sans-serif;
+    color: #333333;
+    background-color: #8f9488;
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.2  0 0 0 0 0.25  0 0 0 0 0.2  0 0 0 0.35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 9px);
+    font-synthesis: none;
+    --paper: #ffffff;
+    --ink: #222222;
+    --muted: #666666;
+    --accent: #005c31;
+    --accent-dark: #003d20;
+    --rule: #bbbbbb;
+    --wash: #eeeeea;
+    --title: Georgia, 'Times New Roman', serif;
+    --sans: Verdana, Arial, sans-serif;
+    --mono: Consolas, 'Courier New', monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-size: 13px; line-height: 1.6; }
+::selection { background: #d8e4d3; color: #182d23; }
+a { color: var(--accent); text-decoration: underline; }
+a:hover { color: var(--accent-dark); }
+a:focus-visible, button:focus-visible { outline: 1px dotted var(--accent); outline-offset: 2px; }
+main:focus { outline: none; }
+button, input { font: inherit; }
+h1, h2, h3, p, figure { margin: 0; }
+h1, h2, h3 { font-family: var(--title); font-weight: bold; line-height: 1.25; }
+h1 { font-size: 26px; color: var(--ink); }
+h2 { font-size: 19px; }
+h3 { font-size: 16px; }
+img, svg { max-width: 100%; }
+
+.site-shell { max-width: 960px; margin: 16px auto; background: var(--paper); border: 1px solid #555555; }
+
+.site-header { position: relative; overflow: hidden; text-align: center; padding: 56px 30px 44px; border-bottom: 1px solid var(--rule); background: #4a5246; }
+.site-title { position: relative; z-index: 1; display: inline-block; font-family: var(--title); font-size: 40px; font-weight: bold; color: #ffffff; text-shadow: 1px 2px 3px rgba(0, 0, 0, 0.6); }
+.site-title:hover { color: #f2f2e6; }
+.site-tagline { position: relative; z-index: 1; margin-top: 4px; font: italic 13px/1.5 var(--title); color: #f2f2e6; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.6); }
+
+.main-nav { display: flex; justify-content: center; gap: 0; padding: 4px 0; background: #e6e8e1; border-bottom: 1px solid var(--rule); }
+.main-nav a { display: flex; align-items: center; min-height: 30px; padding: 0 14px; color: var(--accent); font: bold 13px/1 var(--sans); text-decoration: underline; }
+.main-nav a + a { border-left: 1px solid var(--rule); }
+.main-nav a:hover { color: var(--accent-dark); }
+.main-nav a[aria-current='page'] { color: var(--ink); text-decoration: none; }
+
+.content-grid { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; padding: 24px 28px 18px; }
+main { min-width: 0; min-height: 60vh; }
+.sidebar { font: 12px/1.6 var(--sans); color: var(--muted); border-left: 1px dotted var(--rule); padding-left: 22px; }
+.widget { margin-bottom: 22px; }
+.widget-title { font: bold 13px/1.3 var(--sans); color: var(--ink); margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+.widget p { margin-bottom: 8px; }
+.widget-list { list-style: square; margin: 0; padding-left: 18px; }
+.widget-list li { padding: 2px 0; }
+
+.site-footer { border-top: 1px solid var(--rule); padding: 12px 28px 14px; text-align: center; font: 11px/1.6 var(--sans); color: var(--muted); }
+
+.skip-link { position: fixed; top: 8px; left: 8px; padding: 6px 12px; background: var(--ink); color: white; z-index: 10; transform: translateY(-180%); font-family: var(--sans); }
+.skip-link:focus { transform: translateY(0); }
+
+.eyebrow { display: block; font: 11px/1.6 var(--sans); color: var(--muted); }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font: 11px/1.6 var(--sans); }
+.badge { display: inline-block; padding: 0 4px; border: 1px solid #999999; color: #444444; font: 10px/1.5 var(--sans); }
+.inline-link { font: 13px/1.5 var(--sans); }
+
+.page-title { padding-bottom: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
+.page-title h1 { font-size: 26px; }
+
+.section-label { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; border-bottom: 1px solid var(--rule); padding-bottom: 4px; margin-bottom: 16px; }
+.section-label h2 { font: bold 14px/1.3 var(--sans); }
+
+.post-list { list-style: none; margin: 0; padding: 0; }
+.post-entry { padding: 0 0 18px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
+.post-entry:last-child { border-bottom: none; }
+.post-entry h2 { font-size: 20px; margin: 4px 0 6px; }
+.post-entry h2 a { color: var(--ink); }
+.post-entry p { font-size: 13px; color: var(--muted); max-width: 620px; }
+.post-entry .inline-link { margin-top: 6px; display: inline-block; }
+
+.prose { max-width: 650px; font: 15px/1.7 Georgia, 'Times New Roman', serif; }
+.prose p + p { margin-top: 14px; }
+.prose h2 { margin: 30px 0 12px; font-size: 20px; }
+.prose h3 { margin: 22px 0 10px; }
+.prose ul { padding-left: 22px; }
+.prose li + li { margin-top: 6px; }
+.prose blockquote { margin: 22px 0; padding: 10px 16px; border-left: 3px solid #999999; background: var(--wash); color: #333333; font-style: italic; }
+.prose code { font-family: var(--mono); font-size: 0.85em; background: var(--wash); padding: 0 3px; }
+.prose figure { margin: 24px 0; }
+.prose figcaption { font: 11px/1.6 var(--sans); color: var(--muted); margin-top: 8px; }
+
+@media (max-width: 800px) {
+    .content-grid { grid-template-columns: 1fr; gap: 22px; padding: 20px 18px 14px; }
+    .sidebar { border-left: none; padding-left: 0; border-top: 1px dotted var(--rule); padding-top: 16px; }
+    .site-header { padding: 20px 18px 14px; }
+    .site-title { font-size: 32px; }
+    .site-footer { padding-inline: 18px; }
+}
+@media (max-width: 560px) {
+    .site-shell { margin: 0; border-width: 0; }
+    .main-nav a { padding: 0 8px; font-size: 12px; }
+    .site-title { font-size: 26px; }
+    h1 { font-size: 22px; }
+    .post-entry h2 { font-size: 18px; }
+}
+@media print {
+    :root { background: white; color: black; }
+    .site-shell { max-width: none; margin: 0; border: none; }
+    .main-nav, .sidebar, .site-footer, .skip-link { display: none; }
+    .content-grid { display: block; padding: 0; }
+    a { color: inherit; }
+    h2, h3 { break-after: avoid; }
+}
+
+.content-grid { grid-template-columns: minmax(0, 1fr); }
+.prose { max-width: none; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="site-shell">
+    <header class="site-header">
+        <p class="site-title">Sackarias' Technical Blog</p>
+    </header>
+    <div class="content-grid">
+        <main id="main-content" tabindex="-1">
+            <article class="post" id="swing-up-of-an-inverted-pendulum-on-a-cart">
+                <p class="dateline">August 14, 2023 · 5 min read</p>
+                <h2 class="post-title">Swing-Up of an Inverted Pendulum on a Cart</h2>
+                <div class="post-body prose">
+<figure><img src="../../images/cart-pole/92e4a26b-6047-4e5b-a05b-45c9a84dc050.gif" alt="Swing-Up of an Inverted Pendulum on a Cart"/></figure>
+<p>I've reached an exciting milestone in my Cart-Pole journey: our very first successful swing-up of a single pendulum! Today, I will share the progress we've made during the recent weeks. I will explain everything about the physical model, the updated mathematical model, the control system and communication layers that are being used, as well as the user interface. Afterwards, I will show you some of the recent results, a video of an actual Swing-Up and reveal what we'll work on during the upcoming weeks. As always, the code is available on <a href="https://github.com/sackariaslunman/inverted-pendulum">GitHub</a>.</p>
+<h2>Physical Model</h2>
+<p>During the past summer months, a friend and I have been developing the hardware for the physical model of the Cart-Pole system. The Cart is mounted on an aluminium profile track and is driven by a timing belt. A main microcontroller (<a href="https://www.espressif.com/en/products/socs/esp32">ESP32</a>) controls the system and talks to the user's computer. There are also some worker ESP32s scattered around the assembly.</p>
+<p><figure><img src="../../images/cart-pole/d227b2af-4f8b-45f2-9151-1869082ec99c.jpeg" alt="Cart-Pole Assembly"/></figure>
+</p>
+<p>There is an inverted pendulum (Pole) that rotates freely around the Cart with a bearing. The rotation/angle of the Pole is measured using an incremental encoder (<a href="https://www.digikey.se/sv/products/detail/cui-devices/AMT102-V/827015">AMT102-V</a>). The data pins of the encoder are read using interrupt pins on a worker ESP32. The ESP32 sends the current angle of the Pole to the main ESP32 wirelessly using <a href="https://www.espressif.com/en/solutions/low-power-solutions/esp-now">ESP-NOW</a>. Both the encoder and the ESP32 are powered by a 3.7 V battery. The reason for using wireless communication and battery power is to make the design of the Poles less complex. For example, using wired encoders would require using slip rings and increasing the number of poles would mean changing the design. Using "smart" Poles instead makes the system modular as you can have a single design of a Pole but use any number of Poles in the system.</p>
+<p><figure><img src="../../images/cart-pole/5d761980-0915-4b80-8f86-15efb86d70da.jpeg" alt=""/></figure>
+</p>
+<p>The timing belt is driven by a stepper motor (<a href="https://www.leadshine.com/product-detail/e-closed-loop-stepper-drives/EtherCAT/CS-M22430.html">CS-M22430</a>) with an inbuilt encoder. However, the encoder is not working properly so we are planning on replacing it with an incremental encoder of the same model used in the Pole. There are also end stops on each end of the track. These are not yet connected but will be used for homing the Cart and for stopping the motor if it spins out. The end stops and motor encoder are all connected to another worker ESP32 that, in the future, will send the rotation of the motor and the end stop signals to the main ESP32.</p>
+<p><figure><img src="../../images/cart-pole/fec7510e-1463-42f4-8782-443119adf63b.jpeg" alt="Cart-Pole Stepper motor"/></figure>
+</p>
+<p>The stepper motor is driven by a stepper motor driver (<a href="https://atbautomation.eu/uploads/CS1-D507SCS1-D503S_User_Manual_V1.0.pdf">CS1-D507S</a>) that is hooked up to a 48 VDC power supply and is connected to the main ESP32. The ESP32 tells the motor which speed it should have using the <a href="https://www.airspayce.com/mikem/arduino/AccelStepper/">AccelStepper library</a>. The user's computer communicates to the ESP32 using serial and sends the desired acceleration of the motor. The ESP32 in turn integrates the acceleration to a velocity that it sends to the motor driver.</p>
+<p><figure><img src="../../images/cart-pole/759afcf7-d82c-4be6-b239-b9ceafd17aa1.jpeg" alt=""/></figure>
+</p>
+<h2>Controller and User Interface</h2>
+<p>The control system builds on the technologies that have been used previously in the simulations. The control scheme uses <a href="https://blog.sackarias.se/trajectory-optimization-using-direct-collocation">direct collocation for generating trajectories</a>, <a href="https://blog.sackarias.se/trajectory-stabilization-using-lqr">finite-horizon LQR for trajectory stabilization</a>, and <a href="https://blog.sackarias.se/trajectory-stabilization-using-lqr">infinite-horizon LQR for balancing</a>. The controller sends control signals, i.e. the desired acceleration of the stepper motor, and receives the current state of the system from the main ESP32 via serial communication. The controller runs a <a href="https://blog.sackarias.se/making-a-cart-pole-test-environment">CartPoleEnv that stores the data and shows a virtual version of the Cart-Pole system</a>.</p>
+<p>The user can choose among several commands, such as sending a cosine signal or simple position tracking, but we'll stick to the trajectory command for simplicity's sake. The user inputs the desired state (position of the cart and if the pendulum should be up/down) and how long the trajectory will take. The desired state and time are used to <a href="https://blog.sackarias.se/fast-optimization-using-casadi-with-opti">generate an optimal trajectory using CasADi</a>. This is done in a separate process using <a href="https://docs.python.org/3/library/multiprocessing.html">Python's multiprocessing library</a> so that the main thread can keep sending control signals to the ESP32. The optimal states are then linearized and discretized and used to calculate the finite-horizon LQR gains, as well as to calculate the error during the trajectory. The optimal feedforward control plus the feedback control, calculated using the error and LQR gains, is sent to the main ESP32 to perform the trajectory. The trajectory controller is shown below.</p>
+<p><figure><img src="../../images/cart-pole/a4079854-7303-4f9f-b309-90a967b6bf08.png" alt="Trajectory controller"/></figure>
+</p>
+<h2>Mathematical Model and System Identification</h2>
+<p>As usual, there are some revisions to the mathematical model. Using the control scheme with the physical model worked well when balancing the inverted pendulum. This suggests that the dynamics were quite accurate at the equilibrium points. However, the generated trajectories and feedforward control made the system unstable. This made us doubt the accuracy of our current model, so we went looking for a better one.</p>
+<p>Luckily for us, <a href="https://www.sciencedirect.com/science/article/abs/pii/S000510981200605X?fr=RR-2&amp;ref=pdf_download&amp;rr=7f5a11118e46736f">Tobias Glück et al. [1]</a> had already managed to balance a triple pendulum on a cart with their mathematical model. Their equations did however not provide explicit solutions for the pendulums' angular accelerations, which had to be solved using <a href="https://en.wikipedia.org/wiki/Lagrangian_mechanics">Lagrangian mechanics</a>. To solve for the angular accelerations, as well as the control force which can be used as a constraint, we used <a href="https://www.sympy.org/en/index.html">SymPy</a>. For faster calculations, you generally want to use numerical expressions instead of symbolic ones. To achieve this, we converted the SymPy expressions to <a href="https://web.casadi.org/">CasADi</a> expressions using a <code>sympy2casadi</code> function by <a href="https://www.google.com/search?q=sympy2casadi&amp;oq=sympy&amp;aqs=chrome.0.69i59j69i57j69i59l3j69i61j69i60l2.1772j0j1&amp;sourceid=chrome&amp;ie=UTF-8">Joris Gillis [2]</a>. Using our CasADi expressions, we can perform calculations easily and quickly in our controller.</p>
+<p>We already know a lot about the parameters of our system. The mass of the Cart and Pole, as well as the inertia, length and distance to the centre of mass of the Pole can all be measured. The only unknown parameter is the viscous friction in the joint of the Pole. This could be estimated using for instance linear regression, but at the moment the friction has been estimated empirically.</p>
+<h2>Current Results</h2>
+<p>The physical model was connected to the control scheme and the Pole was set to do some swing up/down maneuvers and position following along the track. The result can be seen in the video below.</p>
+<a href="https://www.youtube.com/watch?v=ngOeeDVC9Gs">https://www.youtube.com/watch?v=ngOeeDVC9Gs</a>
+<p> </p>
+<p>And it works super well!</p>
+<h2>Future Development</h2>
+<p>Next up, I will work on system identification, which will be important when we add another pendulum. My friend is working on making a modular Pole design. Hopefully, the end stops and the motor encoder will all be up and running as well. But that's all for now, thanks for reading!</p>
+<p>-SL</p>
+<h2>References</h2>
+<p>[1] T. Glück, A. Eder, and A. Kugi, "Swing-up control of a triple pendulum on a cart with experimental validation," Automatica, vol. 49, no. 3, pp. 801-808, Elsevier, 2013, doi:10.1016/j.automatica.2012.12.006.</p>
+<p>[2] J. Gillis, "sympy2casadi," [Gist], GitHub, August 13, 2023. URL: <a href="https://gist.github.com/jgillis/80bb594a6c8fcf55891d1d88b12b68b8">https://gist.github.com/jgillis/80bb594a6c8fcf55891d1d88b12b68b8</a></p>
+
+                </div>
+            </article>
+        </main>
+    </div>
+    <footer class="site-footer">
+        <p>© 2026 Sackarias Lunman</p>
+    </footer>
+</div>
+</body>
+</html>

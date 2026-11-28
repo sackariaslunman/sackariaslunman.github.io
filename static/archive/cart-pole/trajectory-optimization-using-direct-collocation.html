@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Trajectory Optimization using Direct Collocation</title>
+<style>
+/* Old-school blog layout: plain grey page, bordered white box, underlined links, no tracking or shadows. No remote fonts. */
+:root {
+    font-family: Verdana, Arial, sans-serif;
+    color: #333333;
+    background-color: #8f9488;
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.2  0 0 0 0 0.25  0 0 0 0 0.2  0 0 0 0.35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 9px);
+    font-synthesis: none;
+    --paper: #ffffff;
+    --ink: #222222;
+    --muted: #666666;
+    --accent: #005c31;
+    --accent-dark: #003d20;
+    --rule: #bbbbbb;
+    --wash: #eeeeea;
+    --title: Georgia, 'Times New Roman', serif;
+    --sans: Verdana, Arial, sans-serif;
+    --mono: Consolas, 'Courier New', monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-size: 13px; line-height: 1.6; }
+::selection { background: #d8e4d3; color: #182d23; }
+a { color: var(--accent); text-decoration: underline; }
+a:hover { color: var(--accent-dark); }
+a:focus-visible, button:focus-visible { outline: 1px dotted var(--accent); outline-offset: 2px; }
+main:focus { outline: none; }
+button, input { font: inherit; }
+h1, h2, h3, p, figure { margin: 0; }
+h1, h2, h3 { font-family: var(--title); font-weight: bold; line-height: 1.25; }
+h1 { font-size: 26px; color: var(--ink); }
+h2 { font-size: 19px; }
+h3 { font-size: 16px; }
+img, svg { max-width: 100%; }
+
+.site-shell { max-width: 960px; margin: 16px auto; background: var(--paper); border: 1px solid #555555; }
+
+.site-header { position: relative; overflow: hidden; text-align: center; padding: 56px 30px 44px; border-bottom: 1px solid var(--rule); background: #4a5246; }
+.site-title { position: relative; z-index: 1; display: inline-block; font-family: var(--title); font-size: 40px; font-weight: bold; color: #ffffff; text-shadow: 1px 2px 3px rgba(0, 0, 0, 0.6); }
+.site-title:hover { color: #f2f2e6; }
+.site-tagline { position: relative; z-index: 1; margin-top: 4px; font: italic 13px/1.5 var(--title); color: #f2f2e6; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.6); }
+
+.main-nav { display: flex; justify-content: center; gap: 0; padding: 4px 0; background: #e6e8e1; border-bottom: 1px solid var(--rule); }
+.main-nav a { display: flex; align-items: center; min-height: 30px; padding: 0 14px; color: var(--accent); font: bold 13px/1 var(--sans); text-decoration: underline; }
+.main-nav a + a { border-left: 1px solid var(--rule); }
+.main-nav a:hover { color: var(--accent-dark); }
+.main-nav a[aria-current='page'] { color: var(--ink); text-decoration: none; }
+
+.content-grid { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; padding: 24px 28px 18px; }
+main { min-width: 0; min-height: 60vh; }
+.sidebar { font: 12px/1.6 var(--sans); color: var(--muted); border-left: 1px dotted var(--rule); padding-left: 22px; }
+.widget { margin-bottom: 22px; }
+.widget-title { font: bold 13px/1.3 var(--sans); color: var(--ink); margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+.widget p { margin-bottom: 8px; }
+.widget-list { list-style: square; margin: 0; padding-left: 18px; }
+.widget-list li { padding: 2px 0; }
+
+.site-footer { border-top: 1px solid var(--rule); padding: 12px 28px 14px; text-align: center; font: 11px/1.6 var(--sans); color: var(--muted); }
+
+.skip-link { position: fixed; top: 8px; left: 8px; padding: 6px 12px; background: var(--ink); color: white; z-index: 10; transform: translateY(-180%); font-family: var(--sans); }
+.skip-link:focus { transform: translateY(0); }
+
+.eyebrow { display: block; font: 11px/1.6 var(--sans); color: var(--muted); }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font: 11px/1.6 var(--sans); }
+.badge { display: inline-block; padding: 0 4px; border: 1px solid #999999; color: #444444; font: 10px/1.5 var(--sans); }
+.inline-link { font: 13px/1.5 var(--sans); }
+
+.page-title { padding-bottom: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
+.page-title h1 { font-size: 26px; }
+
+.section-label { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; border-bottom: 1px solid var(--rule); padding-bottom: 4px; margin-bottom: 16px; }
+.section-label h2 { font: bold 14px/1.3 var(--sans); }
+
+.post-list { list-style: none; margin: 0; padding: 0; }
+.post-entry { padding: 0 0 18px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
+.post-entry:last-child { border-bottom: none; }
+.post-entry h2 { font-size: 20px; margin: 4px 0 6px; }
+.post-entry h2 a { color: var(--ink); }
+.post-entry p { font-size: 13px; color: var(--muted); max-width: 620px; }
+.post-entry .inline-link { margin-top: 6px; display: inline-block; }
+
+.prose { max-width: 650px; font: 15px/1.7 Georgia, 'Times New Roman', serif; }
+.prose p + p { margin-top: 14px; }
+.prose h2 { margin: 30px 0 12px; font-size: 20px; }
+.prose h3 { margin: 22px 0 10px; }
+.prose ul { padding-left: 22px; }
+.prose li + li { margin-top: 6px; }
+.prose blockquote { margin: 22px 0; padding: 10px 16px; border-left: 3px solid #999999; background: var(--wash); color: #333333; font-style: italic; }
+.prose code { font-family: var(--mono); font-size: 0.85em; background: var(--wash); padding: 0 3px; }
+.prose figure { margin: 24px 0; }
+.prose figcaption { font: 11px/1.6 var(--sans); color: var(--muted); margin-top: 8px; }
+
+@media (max-width: 800px) {
+    .content-grid { grid-template-columns: 1fr; gap: 22px; padding: 20px 18px 14px; }
+    .sidebar { border-left: none; padding-left: 0; border-top: 1px dotted var(--rule); padding-top: 16px; }
+    .site-header { padding: 20px 18px 14px; }
+    .site-title { font-size: 32px; }
+    .site-footer { padding-inline: 18px; }
+}
+@media (max-width: 560px) {
+    .site-shell { margin: 0; border-width: 0; }
+    .main-nav a { padding: 0 8px; font-size: 12px; }
+    .site-title { font-size: 26px; }
+    h1 { font-size: 22px; }
+    .post-entry h2 { font-size: 18px; }
+}
+@media print {
+    :root { background: white; color: black; }
+    .site-shell { max-width: none; margin: 0; border: none; }
+    .main-nav, .sidebar, .site-footer, .skip-link { display: none; }
+    .content-grid { display: block; padding: 0; }
+    a { color: inherit; }
+    h2, h3 { break-after: avoid; }
+}
+
+.content-grid { grid-template-columns: minmax(0, 1fr); }
+.prose { max-width: none; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="site-shell">
+    <header class="site-header">
+        <p class="site-title">Sackarias' Technical Blog</p>
+    </header>
+    <div class="content-grid">
+        <main id="main-content" tabindex="-1">
+            <article class="post" id="trajectory-optimization-using-direct-collocation">
+                <p class="dateline">June 18, 2023 · 9 min read</p>
+                <h2 class="post-title">Trajectory Optimization using Direct Collocation</h2>
+                <div class="post-body prose">
+<figure><img src="../../images/cart-pole/507c52a6-a92f-4a9c-8b51-b3ce206da981.gif" alt="Trajectory Optimization using Direct Collocation"/></figure>
+<p>Welcome back, let's get started.</p>
+<p>We've discovered the surprising power of the Linear Quadratic Regulator (LQR), but it also has its limits. LQR has a basin of attraction around the point we've linearized the dynamics around. If the cart-pole is in a state outside of this basin, the system becomes unstable and the controller goes mad. To save our pendulum from these horrible nonlinear dynamics, we need to swing it back to our stable basin using some sort of swing-up algorithm. That's where trajectory optimization comes into the picture.</p>
+<p>I came across trajectory optimization after reading <a href="https://danielpiedrahita.wordpress.com/">Daniel Piedrahita's</a> <a href="https://danielpiedrahita.wordpress.com/portfolio/cart-pole-control/">article about cart-pole control</a>. To learn more about this topic and more I've been watching <a href="https://groups.csail.mit.edu/locomotion/russt.html">Dr. Russ Tedrake's</a> <a href="https://www.youtube.com/playlist?list=PLkx8KyIQkMfXyKku6DstXjD9xU93ptDyc">lectures from the course MIT 6.832 - Underactuated Robotics</a>. I've also watched <a href="http://www.matthewpeterkelly.com/index.html">Dr. Matthew Kelly's</a> <a href="https://www.youtube.com/watch?v=wlkRYMVUZTs&amp;t=1370s">introductory video to trajectory optimization</a> and read his paper on <a href="https://epubs.siam.org/doi/abs/10.1137/16M1062569">how to implement direct collocation</a>. All of these sources are fantastic and I highly recommend you take a look at them!</p>
+<h2>What is trajectory optimization?</h2>
+<p>LQR is a closed-loop control algorithm that spans the entirety of state space. Put simply, anywhere you are, the controller can manage to get you back to a stable fixed point. However, this only works for linear dynamics which require linearization. Trajectory optimization is an open-loop solution to control which can be useful for specific tasks, such as creating a swing-up trajectory. Instead of having a solution for the entire state space, trajectory optimization only creates a trajectory that we need to follow. After we're back in our basin of attraction, we can switch on LQR again!</p>
+<p>Trajectory optimization, as the name suggests, uses optimization to minimize the cost of control for a specific trajectory. An optimization problem works by trying to minimize the value of a function called the objective function. This function is dependent on decision variables that need to fulfill some constraints. The decision variables for these types of problems are often the state and control signals, <em>x</em> and <em>u</em>, and how long the trajectory takes to finish. Using notation from Matthew Kelly, trajectory optimization can be described in what's known as the Lagrange form:</p>
+<p><figure><img src="../../images/cart-pole/cef41179-ee15-4005-8e2d-fffb4ac03a66.png" alt=""/></figure>
+</p>
+<p>The objective function (1.1) tries to minimize <em>w</em> which is the integrand of the trajectory. This problem is subject to the system dynamics (1.2) but also constraints along the path (1.3). This could for example be that a car avoids pedestrians on its way to the goal. There are also boundary constraints (1.4) that put constraints on the initial and final states. The state and control signal also have bounds (1.5)(1.6), for instance, max speeds, voltages, etc. Finally, the initial and final states and time have some limits (1.7)(1.8)(1.9).</p>
+<h3>Direct Collocation</h3>
+<p>One trajectory optimization algorithm is called direct collocation. The direct part means that the problem is discretized, often into what's called a nonlinear program, or NLP, which is what we will do. Converting a trajectory optimization problem into an NLP problem is known as transcription, and direct collocation falls under the umbrella of so-called direct transcription methods.</p>
+<p><figure><img src="../../images/cart-pole/fa4ca85e-3ba9-4ec0-b698-d89eda1b96ed.png" alt=""/></figure>
+</p>
+<p>Nonlinear programs can be generalized as (1.10) an objective function <em>J</em> of some decision variables <em>z</em> with some equality constraints <em>f</em>, inequality constraints <em>g</em> and bounds on <em>z</em>. The dynamics constraint (1.2) is an equality constraint while the others are inequality constraints. An easy objective function to implement is the integral of the control signal squared (1.11). We can do this if we regard the control signal as a scalar function. This makes sense for the cart-pole where the control is the motor voltage. This objective function, therefore, tries to create a smooth trajectory with a minimized control input.</p>
+<h3>Trapezoidal Collocation</h3>
+<p>We still haven't discretized our NLP. To do this, there are again several options to choose from. An easy method to implement is called trapezoidal collocation. We begin by discretizing the decision variables into values at discrete points in time. These are called collocation points and there can be an arbitrary <em>N</em> of them which are separated in time by the time step <em>h</em>. Here <em>f</em> denotes the dynamics.</p>
+<p><figure><img src="../../images/cart-pole/117cf610-9599-4df4-acce-0055d72bcc09.png" alt=""/></figure>
+</p>
+<p>I won't delve into the proof that trapezoidal collocation accurately approximates the continuous dynamics. Instead, the discretized objective function has been provided below (1.12) as well as the discretized equality constraint on the dynamics (1.13).</p>
+<p><figure><img src="../../images/cart-pole/da1d0a44-21db-4b62-a7aa-7c066bffeed8.png" alt=""/></figure>
+</p>
+<p>If we add in the constraints on the initial and final state as well as their bounds and put this into a solver, this should produce a solution! All that's missing is an initial guess of the trajectory for the solver to optimize. An easy guess to make is just to interpolate from the initial state to the final state with the control signal being zero, and this dumb guess is often enough for the solver to come up with an actual solution!</p>
+<h3>Spline</h3>
+<p>After your solver has come up with a solution for the optimization problem, it spits out a sequence of length <em>N</em> of the optimal state and control signal. These <em>N</em> collocation points need to be converted back into a continuous function. The control signal can be easily converted using piecewise linear interpolation. Mathematically, the functions between the points can be constructed using the equation below (1.14).</p>
+<p><figure><img src="../../images/cart-pole/48dcceb3-1ffb-401b-a69b-35949a7d2138.png" alt=""/></figure>
+</p>
+<p>The state is a bit harder as it can be converted using quadratic interpolation. Instead of connecting the collocation points with lines, points are connected by quadratic functions. Interpolation using low-degree polynomial functions is called spline interpolation. These functions can be constructed using the equation below (1.15).</p>
+<p><figure><img src="../../images/cart-pole/fb01a606-dc13-4c57-a712-da96841a6fef.png" alt=""/></figure>
+</p>
+<h2>The Code</h2>
+<p>Now we have all the tools we need to start coding! We will create a class that takes in the dynamics, constraints and the number of collocation points <code>N</code>. The libraries used are <code>numpy</code> and parts of <code>scipy</code> for the solver <code>minimize</code> and the cubic interpolator <code>CubicSpline</code>.</p>
+<pre><code>import numpy as np
+from scipy.optimize import minimize
+from scipy.interpolate import CubicSpline
+class DirectCollocation():
+    def __init__(self, N: int, dynamics, N_states: int, N_controls: int, state_lower_bound, state_upper_bound, control_lower_bound, control_upper_bound, tolerance=1e-6):
+        self.N = N
+        self.dynamics = dynamics
+        self.N_states = N_states
+        self.N_controls = N_controls
+        self.state_lower_bound = state_lower_bound.T[0]
+        self.state_upper_bound = state_upper_bound.T[0]
+        self.control_lower_bound = control_lower_bound.T[0]
+        self.control_upper_bound = control_upper_bound.T[0]
+        self.tolerance = tolerance
+</code></pre>
+<p>The constraints consist of the lower and upper bounds of the state and control variables. These are flipped to row vectors for easy manipulation. Besides those parameters, there's also the number of state variables <code>N_states</code>, the number of control variables <code>N_controls</code> and the <code>tolerance</code>. <code>N_states</code> and <code>N_controls</code> are useful for calculations. The <code>tolerance</code> specifies how accurate the solver should be; A lower <code>tolerance</code> means a high accuracy.</p>
+<p>Next up is the method <code>make_guess</code> which makes the initial guess. This takes in the <code>initial_state</code> and the desired <code>final_state</code> and makes a linear interpolation between those two. The initial guess of the control is zero through the entire trajectory.</p>
+<pre><code>    def make_guess(self, initial_state, final_state):
+        self.initial_state = initial_state.T[0]
+        self.final_state = final_state.T[0]
+        self.initial_variables = np.hstack([
+            np.hstack([np.linspace(initial, final, self.N) for initial, final in zip(self.initial_state, self.final_state)]),
+            np.zeros(self.N_controls*self.N),
+        ])
+        return self.initial_variables
+    def variables_to_state_control(self, variables):
+        state = variables[:self.N_states*self.N]
+        control = variables[self.N_states*self.N:(self.N_states+self.N_controls)*self.N]
+        return state, control
+</code></pre>
+<p>I also threw in the method <code>variables_to_state_control</code> since this is important when it comes to using a solver. The solver can only use data in the form of a row vector, so all of the decision variables (state and control) need to be packed into this single vector. The initial guess, <code>self.initial_variables</code>, is created in this way and <code>variables_to_state_controls</code> takes in the decision variables from the solver and unpacks them into the state and control.</p>
+<p>Up next is the <code>objective_function</code>. As the math (1.11) implies, this spits out the quadratic cost of the control signal which the solver tries to minimize.</p>
+<pre><code>    def objective_function(self, variables):
+        state, control = self.variables_to_state_control(variables)
+        result = 0
+        for i in range(self.N_controls):
+            for k in range(self.N-1):
+                result += (self.h/2)*(control[self.N*i+k]**2+control[self.N*i+k+1]**2)
+        return result
+</code></pre>
+<p>The constraints can be categorized as either equality constraints or inequality constraints. In code, these are packed up similarly to the decision variables as row vectors. For the equality constraints, the solver ensures that the elements of this vector are always zero. The equality constraints are created in the method <code>eq_constraints</code>. These consist of the constraints on the initial and final state and the dynamic constraints along the trajectory.</p>
+<pre><code>    def eq_constraints(self, variables):
+        state, control = self.variables_to_state_control(variables)
+        constraints = []
+        for k in range(self.N_states):
+            constraints.append(state[self.N*k]-self.initial_state[k])
+            constraints.append(state[self.N*k+self.N-1]-self.final_state[k])
+        state_current = state[0::self.N]
+        control_current = control[0::self.N]
+        dynamics_current = self.dynamics(np.vstack(state_current), np.vstack(control_current)).T[0]
+        for k in range(self.N-1):
+            state_next = state[k+1::self.N]
+            control_next = control[k+1::self.N]
+            dynamics_next = self.dynamics(np.vstack(state_next), np.vstack(control_next)).T[0]
+            dynamic_constraint = state_next-state_current-self.h/2*(dynamics_next+dynamics_current)
+            constraints.extend(list(dynamic_constraint))
+            state_current = state_next
+            control_current = control_next
+            dynamics_current = dynamics_next
+        return constraints
+</code></pre>
+<p>The inequality constraints are created in the method <code>ineq_constraints</code>. The solver ensures that the elements of this vector are never zero. For now, these are the upper and lower bounds of the variables.</p>
+<pre><code>    def ineq_constraints(self, variables):
+        state, control = self.variables_to_state_control(variables)
+        constraints = []
+        for k in range(self.N):
+            current_state = state[k::self.N]
+            current_control = control[k::self.N]
+            constraints.extend(list(np.array(current_state)-self.state_lower_bound))
+            constraints.extend(list(self.state_upper_bound-np.array(current_state)))
+            constraints.extend(list(np.array(current_control)-self.control_lower_bound))
+            constraints.extend(list(self.control_upper_bound-np.array(current_control)))
+        return constraints
+</code></pre>
+<p>Finally, the optimal control is solved using <code>make_controller</code>. This method takes in the duration of the trajectory, the number of points to interpolate <code>N_spline</code>, the <code>initial_state</code> and the <code>desired final_state</code>. It first creates an initial guess of the trajectory. The constraints are packed into a dictionary that the solver can process. The solver itself uses Sequential Least Squares Programming (SLSQP) and takes in the objective function, initial guess, constraints and tolerance and spits out a solution of both the state and control signals. If <code>N_spline</code> is defined, then the state and control are splined and interpolated respectively.</p>
+<pre><code>    def make_controller(self, time, initial_state, final_state, N_spline=None):
+        self.time = time
+        self.N_spline = N_spline
+        self.h = (self.time)/self.N
+        self.make_guess(initial_state, final_state)
+        constraints = [
+            {"type": "eq", "fun": self.eq_constraints},
+            {"type": "ineq", "fun": self.ineq_constraints},
+        ]
+        sol = minimize(
+            fun=self.objective_function,
+            x0=self.initial_variables,
+            method="SLSQP",
+            constraints=constraints,
+            tol=self.tolerance
+        )
+        state, control = self.variables_to_state_control(sol.x)
+        N_time = np.linspace(0, time, self.N)
+        if N_spline:
+            N_spline_time = np.linspace(0, time, N_spline)
+            state_spline = np.vstack([
+                CubicSpline(N_time, s_row)(N_spline_time) for s_row in state.reshape((self.N_states, self.N))
+            ])
+            control_spline = np.vstack([
+                np.interp(N_spline_time, N_time, c_row) for c_row in control.reshape((self.N_controls, self.N))
+            ])
+        else:
+            state_spline, control_spline = np.vstack(state), np.vstack(control)
+        return state_spline, control_spline
+</code></pre>
+<h2>Simulation</h2>
+<p>Using our code for direct collocation, we can now plan a swing-up trajectory for a single pendulum. We then use this control signal and when the pendulum is close to the upper fixed point, we switch on our LQR controller. This was simulated using 41 collocation points and a trajectory duration of 1 second. And... go</p>
+<p><figure><img src="../../images/cart-pole/80ae34e5-430c-40c8-b2ee-61567a3f34c8.gif" alt=""/></figure>
+</p>
+<p>Let's try it with two pendulums! To make our LQR way more stable, we'll make the outermost pendulum way lighter than the other one. Let's set the duration to 2 seconds and use 61 collocation points.</p>
+<p><figure><img src="../../images/cart-pole/7e3cc759-d5b2-468d-b4d0-3a5020d2ee2a.gif" alt=""/></figure>
+</p>
+<h3>Issues</h3>
+<p>So, as you can see above, the trajectory planner doesn't always work out, but why is that? Well, the devil's in the details.</p>
+<p>The integrator of the direct collocation algorithm is slightly different from the Rk4. The small differences in the dynamics, and that there isn't a collocation point for every time step, paired with the chaotic nature of the double pendulum make the trajectory unstable.</p>
+<p>Another issue is the calculation time. The single pendulum took 17 seconds to calculate. The double pendulum however took a whopping 7.5 minutes!</p>
+<p>There are ways of fixing this. For the stability issues, we can use a time-varying LQR controller that stabilizes the dynamics along the trajectory. We can also use Model-Predictive Control, or MPC, which calculates a new trajectory for every time step to compensate for the inaccuracies. This however requires a fast calculation time which can be accomplished by using a faster solver and/or programming language. But for now, this is promising!</p>
+<h2>Next up</h2>
+<p>I'll try to look into Kalman filters again. It would also be interesting to find a better solver and make a faster trajectory planner so that MPC can be implemented. Making a time-varying LQR controller would also be cool!</p>
+<p>Regarding the physical cart-pole, the motor driver I have wasn't powerful enough so I've ordered a new one from AliExpress which should arrive shortly.</p>
+<h3>Next part - Trajectory Stabilization using LQR</h3>
+<h3><a href="https://blog.sackarias.se/controlling-the-cart-pole-using-lqr">Previous part - Controlling the Cart-Pole using LQR</a></h3>
+
+                </div>
+            </article>
+        </main>
+    </div>
+    <footer class="site-footer">
+        <p>© 2026 Sackarias Lunman</p>
+    </footer>
+</div>
+</body>
+</html>

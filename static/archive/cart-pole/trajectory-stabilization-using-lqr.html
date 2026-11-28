@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Trajectory Stabilization using LQR</title>
+<style>
+/* Old-school blog layout: plain grey page, bordered white box, underlined links, no tracking or shadows. No remote fonts. */
+:root {
+    font-family: Verdana, Arial, sans-serif;
+    color: #333333;
+    background-color: #8f9488;
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.2  0 0 0 0 0.25  0 0 0 0 0.2  0 0 0 0.35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 9px);
+    font-synthesis: none;
+    --paper: #ffffff;
+    --ink: #222222;
+    --muted: #666666;
+    --accent: #005c31;
+    --accent-dark: #003d20;
+    --rule: #bbbbbb;
+    --wash: #eeeeea;
+    --title: Georgia, 'Times New Roman', serif;
+    --sans: Verdana, Arial, sans-serif;
+    --mono: Consolas, 'Courier New', monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-size: 13px; line-height: 1.6; }
+::selection { background: #d8e4d3; color: #182d23; }
+a { color: var(--accent); text-decoration: underline; }
+a:hover { color: var(--accent-dark); }
+a:focus-visible, button:focus-visible { outline: 1px dotted var(--accent); outline-offset: 2px; }
+main:focus { outline: none; }
+button, input { font: inherit; }
+h1, h2, h3, p, figure { margin: 0; }
+h1, h2, h3 { font-family: var(--title); font-weight: bold; line-height: 1.25; }
+h1 { font-size: 26px; color: var(--ink); }
+h2 { font-size: 19px; }
+h3 { font-size: 16px; }
+img, svg { max-width: 100%; }
+
+.site-shell { max-width: 960px; margin: 16px auto; background: var(--paper); border: 1px solid #555555; }
+
+.site-header { position: relative; overflow: hidden; text-align: center; padding: 56px 30px 44px; border-bottom: 1px solid var(--rule); background: #4a5246; }
+.site-title { position: relative; z-index: 1; display: inline-block; font-family: var(--title); font-size: 40px; font-weight: bold; color: #ffffff; text-shadow: 1px 2px 3px rgba(0, 0, 0, 0.6); }
+.site-title:hover { color: #f2f2e6; }
+.site-tagline { position: relative; z-index: 1; margin-top: 4px; font: italic 13px/1.5 var(--title); color: #f2f2e6; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.6); }
+
+.main-nav { display: flex; justify-content: center; gap: 0; padding: 4px 0; background: #e6e8e1; border-bottom: 1px solid var(--rule); }
+.main-nav a { display: flex; align-items: center; min-height: 30px; padding: 0 14px; color: var(--accent); font: bold 13px/1 var(--sans); text-decoration: underline; }
+.main-nav a + a { border-left: 1px solid var(--rule); }
+.main-nav a:hover { color: var(--accent-dark); }
+.main-nav a[aria-current='page'] { color: var(--ink); text-decoration: none; }
+
+.content-grid { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; padding: 24px 28px 18px; }
+main { min-width: 0; min-height: 60vh; }
+.sidebar { font: 12px/1.6 var(--sans); color: var(--muted); border-left: 1px dotted var(--rule); padding-left: 22px; }
+.widget { margin-bottom: 22px; }
+.widget-title { font: bold 13px/1.3 var(--sans); color: var(--ink); margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+.widget p { margin-bottom: 8px; }
+.widget-list { list-style: square; margin: 0; padding-left: 18px; }
+.widget-list li { padding: 2px 0; }
+
+.site-footer { border-top: 1px solid var(--rule); padding: 12px 28px 14px; text-align: center; font: 11px/1.6 var(--sans); color: var(--muted); }
+
+.skip-link { position: fixed; top: 8px; left: 8px; padding: 6px 12px; background: var(--ink); color: white; z-index: 10; transform: translateY(-180%); font-family: var(--sans); }
+.skip-link:focus { transform: translateY(0); }
+
+.eyebrow { display: block; font: 11px/1.6 var(--sans); color: var(--muted); }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font: 11px/1.6 var(--sans); }
+.badge { display: inline-block; padding: 0 4px; border: 1px solid #999999; color: #444444; font: 10px/1.5 var(--sans); }
+.inline-link { font: 13px/1.5 var(--sans); }
+
+.page-title { padding-bottom: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
+.page-title h1 { font-size: 26px; }
+
+.section-label { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; border-bottom: 1px solid var(--rule); padding-bottom: 4px; margin-bottom: 16px; }
+.section-label h2 { font: bold 14px/1.3 var(--sans); }
+
+.post-list { list-style: none; margin: 0; padding: 0; }
+.post-entry { padding: 0 0 18px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
+.post-entry:last-child { border-bottom: none; }
+.post-entry h2 { font-size: 20px; margin: 4px 0 6px; }
+.post-entry h2 a { color: var(--ink); }
+.post-entry p { font-size: 13px; color: var(--muted); max-width: 620px; }
+.post-entry .inline-link { margin-top: 6px; display: inline-block; }
+
+.prose { max-width: 650px; font: 15px/1.7 Georgia, 'Times New Roman', serif; }
+.prose p + p { margin-top: 14px; }
+.prose h2 { margin: 30px 0 12px; font-size: 20px; }
+.prose h3 { margin: 22px 0 10px; }
+.prose ul { padding-left: 22px; }
+.prose li + li { margin-top: 6px; }
+.prose blockquote { margin: 22px 0; padding: 10px 16px; border-left: 3px solid #999999; background: var(--wash); color: #333333; font-style: italic; }
+.prose code { font-family: var(--mono); font-size: 0.85em; background: var(--wash); padding: 0 3px; }
+.prose figure { margin: 24px 0; }
+.prose figcaption { font: 11px/1.6 var(--sans); color: var(--muted); margin-top: 8px; }
+
+@media (max-width: 800px) {
+    .content-grid { grid-template-columns: 1fr; gap: 22px; padding: 20px 18px 14px; }
+    .sidebar { border-left: none; padding-left: 0; border-top: 1px dotted var(--rule); padding-top: 16px; }
+    .site-header { padding: 20px 18px 14px; }
+    .site-title { font-size: 32px; }
+    .site-footer { padding-inline: 18px; }
+}
+@media (max-width: 560px) {
+    .site-shell { margin: 0; border-width: 0; }
+    .main-nav a { padding: 0 8px; font-size: 12px; }
+    .site-title { font-size: 26px; }
+    h1 { font-size: 22px; }
+    .post-entry h2 { font-size: 18px; }
+}
+@media print {
+    :root { background: white; color: black; }
+    .site-shell { max-width: none; margin: 0; border: none; }
+    .main-nav, .sidebar, .site-footer, .skip-link { display: none; }
+    .content-grid { display: block; padding: 0; }
+    a { color: inherit; }
+    h2, h3 { break-after: avoid; }
+}
+
+.content-grid { grid-template-columns: minmax(0, 1fr); }
+.prose { max-width: none; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="site-shell">
+    <header class="site-header">
+        <p class="site-title">Sackarias' Technical Blog</p>
+    </header>
+    <div class="content-grid">
+        <main id="main-content" tabindex="-1">
+            <article class="post" id="trajectory-stabilization-using-lqr">
+                <p class="dateline">July 9, 2023 · 8 min read</p>
+                <h2 class="post-title">Trajectory Stabilization using LQR</h2>
+                <div class="post-body prose">
+<figure><img src="../../images/cart-pole/a76d180d-cbf3-4930-93be-ca3198703923.gif" alt="Trajectory Stabilization using LQR"/></figure>
+<p>The Cart-Pole project is continuing at a steady pace. At the moment, however, I am busy working as a Robotics Intern, so the development is a little bit slower than usual. The physical system is being built by me and a friend which I will hopefully showcase in a future article. But for now, let's get into trajectory stabilization.</p>
+<h2>Rewriting code using NumPy</h2>
+<p>The <a href="https://blog.sackarias.se/making-a-cart-pole-test-environment">old code</a> consisted of a single <code>CartPoleSystem</code> class that simulated the system. On top of that, there was a <code>CartPoleEnv</code> class that added rendering and rewards to make it compatible with reinforcement learning. The <code>differentiate</code> method that was used in the explicit integration was messy and did not use NumPy and was therefore quite slow. To fix this, the code has been rewritten using NumPy and the structure has been overhauled. Now, there's a class called <code>CartPoleDCMotorSystem</code> that is instantiated with a <code>Cart</code>, <code>DCMotor</code> and a list of <code>Pole</code> objects. This system class doesn't contain any internal state and is not used for simulation. That is where the <code>CartPoleEnv</code> class comes in which has been overhauled to be used for simulating the system. The differentiate method has been changed to use NumPy which can be seen below. As always, the full code is available in <a href="https://github.com/sackariaslunman/inverted-pendulum">the repository on GitHub</a>.</p>
+<pre><code>import numpy as np
+...
+    def differentiate(self, state: np.ndarray, control: np.ndarray) -&gt; np.ndarray:
+        # x = state[0]
+        d_x = state[1]
+        Va = control[-1]
+        thetas = state[2::2]
+        d_thetas = state[3::2]
+        sum1 = (self.ms*sin(thetas)*cos(thetas)).sum()
+        sum2 = (self.ms*(self.ls/2)*d_thetas**2*sin(thetas)).sum()
+        sum3 = ((self.u_ps*d_thetas*cos(thetas))/(self.ls/2)).sum()
+        sum4 = (self.ms*cos(thetas)**2).sum()
+        Ia = (Va-self.motor.Ke*d_x/self.motor.r)/self.motor.Ra
+        h2 = (self.g*sum1-7/3*(1/self.motor.r**2*(self.motor.Kt*self.motor.r*Ia-self.motor.Bm*d_x)-sum2-self.cart.u_c*d_x)-sum3)
+        g2 = (sum4-7/3*(self.M+self.motor.Jm/self.motor.r**2))
+        dd_x = h2/g2
+        dd_thetas = 3/(7*self.ls/2)*(self.g*sin(thetas)-dd_x*cos(thetas)-self.u_ps*d_thetas/(self.ms*self.ls/2))
+        d_state = np.concatenate((np.array([d_x, dd_x]), np.column_stack((d_thetas, dd_thetas)).flatten()))
+        return d_state
+...
+</code></pre>
+<h2>Linearization using SymPy</h2>
+<p><a href="https://blog.sackarias.se/controlling-the-cart-pole-using-lqr">In a previous article on balancing the Cart-Pole using LQR</a>, I omitted to show the linearization code as it's very long and not very good. I simply used the state space equations and calculated the Jacobian by hand and put that into code. The problem is that if the kinematic equations were to change, then I would have to remake those equations. Instead of doing that, there are ways of linearizing the dynamics using code.</p>
+<p>Two different methods are either using symbolic mathematics or numerical computing. In numerical computing, the answer is numerically approximated whilst symbolic mathematics can find the precise equation and the variables can later be substituted in, giving you an answer. I chose to use symbolic mathematics using SymPy, which gives a highly precise answer, but it would later turn out that this method is quite slow which numerical computing fixes, but for now we will go forward using Sympy.</p>
+<p>To linearize the system using SymPy, we will first have to define the state and control variables using SymPy syntax. This is done using the <code>symbols</code> function. In the system class, a method <code>get_sp_vars</code> is called in the constructor to generate the system variables. Afterward, a method called <code>get_sp_equations</code> is used to calculate the state space equations of the system using the same logic as the <code>differentiate</code> method, only using SymPy variables instead of NumPy arrays.</p>
+<pre><code>import sympy as sp
+...
+    def get_sp_vars(self):
+        variables = "x dx " + " ".join([f"theta{i} d_theta{i}" for i in range(self.num_poles)]) + " Va"
+        self.vars = sp.symbols(variables)
+        return self.vars
+    def get_sp_equations(self):
+        # x = self.vars[0]
+        d_x = self.vars[1]
+        Va = self.vars[-1]
+        thetas = self.vars[2::2]
+        d_thetas = self.vars[3::2]
+        f1 = d_x
+        sp_sum1 = sum(m*sp.sin(theta)*sp.cos(theta) for m, theta in zip(self.ms, thetas))
+        sp_sum2 = sum(m*(l/2)*d_theta**2*sp.sin(theta) for m, l, d_theta, theta in zip(self.ms, self.ls, d_thetas, thetas))
+        sp_sum3 = sum(u_p*d_theta*sp.cos(theta)/(l/2) for u_p, d_theta, theta, l in zip(self.u_ps, d_thetas, thetas, self.ls))
+        sp_sum4 = sum(m*sp.cos(theta)**2 for m, theta in zip(self.ms, thetas))
+        h2 = (self.g*sp_sum1-7/3*(1/self.motor.r**2*(self.motor.Kt/self.motor.Ra*(Va*self.motor.r-self.motor.Ke*d_x)-self.motor.Bm*d_x)-sp_sum2-self.cart.u_c*d_x)-sp_sum3)
+        g2 = (sp_sum4-7/3*(self.M+self.motor.Jm/self.motor.r**2))
+        dd_x = h2/g2
+        f2 = dd_x
+        f_d_thetas = d_thetas       
+        dd_thetas = [3/(7*l/2)*(self.g*sp.sin(theta)-dd_x*sp.cos(theta)-u_p*d_theta/(m*l/2)) for l, theta, u_p, m, d_theta in zip(self.ls, thetas, self.u_ps, self.ms, d_thetas)]
+        f_dd_thetas = dd_thetas
+        self.eqs = [f1, f2] + [val for pair in zip(f_d_thetas, f_dd_thetas) for val in pair] #type: ignore
+        return self.eqs
+...
+</code></pre>
+<p>To linearize the dynamics at an operating point, the Jacobian matrix of the dynamics needs to be calculated. This is easily done by converting the dynamic equations into a SymPy matrix and by using the <code>jacobian</code> function. The Jacobian is calculated in the <code>get_sp_jacobian</code> method. In the <code>linearize</code> method, the Jacobian matrix <code>F</code> is substituted with an operating point which results in an A and B matrix.</p>
+<pre><code>...
+    def get_sp_jacobian(self):
+        self.F = sp.Matrix(self.eqs).jacobian(self.vars)
+        return self.F
+    def linearize(self, state0: np.ndarray, control0: np.ndarray) -&gt; tuple[np.ndarray, np.ndarray]:
+        operating_point = {var: value for var, value in zip(self.vars, np.concatenate((state0, control0)))}
+        F_evaluated = self.F.subs(operating_point)
+        A = np.array(F_evaluated[:,:-1]).astype(np.float64)
+        B = np.array(F_evaluated[:,-1]).astype(np.float64)
+        return A, B
+...
+</code></pre>
+<h2>Trajectory Stabilization</h2>
+<p><a href="https://blog.sackarias.se/trajectory-optimization-using-direct-collocation">In the previous article on trajectory optimization</a>, the feedforward control is calculated using direct collocation. The feedforward signal however uses another integration method that is not explicit RK4 which is used in the simulation, which leads to integration errors. The integration errors, as well as process and measurement noise, make it impossible for the feedforward control to swing up the pendulums alone. To account for noise along the trajectory, an additional feedback LQR controller is added that tries to minimize the trajectory error. The measured state is assumed to be the full state in this setup, but this will hopefully be expanded upon later using a Kalman filter.</p>
+<p><figure><img src="../../images/cart-pole/a203e412-d522-47d1-81a1-6c5db29b0907.png" alt=""/></figure>
+</p>
+<p>The LQR scheme that was developed in the last article was a discrete infinite-horizon LQR. This will however not work for trajectory stabilization. Instead, what we need now is a discrete finite-horizon LQR, which can be calculated similarly. Firstly, the system needs to be linearized along the desired trajectory that was calculated by the direct collocation algorithm. By using NumPy's <code>vectorize</code>, the dynamics are linearized using each row in the desired states and control as the operating points, resulting in a 3-dimensional matrix of A and B matrices for each time step in the trajectory.</p>
+<pre><code>dt = 0.01 # Simulation time step
+end_time = 4 # Duration of the trajectory
+dt_collocation = 0.05 # Time step of the collocation
+N_collocation = int(end_time/dt_collocation)+1 # Number of collocation points
+N = int(end_time/dt) # Number of simulation points
+# Instantiate collocation solver
+direct_collocation = DirectCollocation(
+    N_collocation,
+    system.differentiate, 
+    system.state_lower_bound.shape[0],
+    system.control_lower_bound.shape[0],
+    system.constraints,
+    system.calculate_error,
+    0.001
+)
+initial_state = np.array([0, 0] + [radians(180), 0]*n)
+reference_state = np.array([0, 0] + [0, 0]*n)
+# Find a trajectory
+states, controls = direct_collocation.make_controller(end_time, initial_state, reference_state, N)
+# Linearize dynamics along the trajectory
+As, Bs = np.vectorize(system.linearize, signature='(n),(m)-&gt;(n,n),(n,m)')(states, controls)
+</code></pre>
+<p>To perform trajectory stabilization using LQR, one first needs to be familiar with the Riccati equations. In our case, this is the Discrete Algebraic Riccati Equation (DARE). I have split this into two equations (1.1 and 1.2), where <em>P</em> is the unique positive definite solution to the DARE, and <em>K</em> is the discrete infinite-horizon LQR gain which is used for balancing the poles.</p>
+<p><figure><img src="../../images/cart-pole/68ca391d-8033-43ab-8706-dac3c1fa6001.png" alt=""/></figure>
+</p>
+<p>To calculate the LQR gains along the trajectory, the infinite-horizon solution won't do. Instead, we will calculate the discrete finite-horizon gains for every A and B matrix. To do this we use the dynamic Riccati equation. The LQR gains are calculated backward in time using 1.3 and 1.4.</p>
+<p><figure><img src="../../images/cart-pole/9fe96f0c-b15e-4b1a-b099-bb534750ed5f.png" alt=""/></figure>
+</p>
+<p>To implement this, the <code>FSFB</code> and <code>LQR</code> classes have been rewritten to be more flexible. The class no longer has any members and the A and B matrices are provided in the methods instead. The method <code>calculate_finite_K_ds</code> takes in the A and B matrices along with the Q and R matrices. It first calculates the last <em>P</em> and <em>K</em> using DARE using the last state when the system should be at an equilibrium point. The gains are later calculated backward using the dynamic Riccati equation.</p>
+<pre><code>import numpy as np
+from scipy.signal import cont2discrete
+from scipy.linalg import solve_continuous_are, solve_discrete_are
+class FSFB:
+    def __init__(self, dt: float):
+        self.dt = dt
+    def discretize(self, A: np.ndarray, B: np.ndarray, C: np.ndarray, D: np.ndarray):
+        dlti = cont2discrete((A,B,C,D),self.dt)
+        A_d = np.array(dlti[0])
+        B_d = np.array(dlti[1])
+        return A_d, B_d
+class LQR(FSFB):
+    # Calculates the continuous infinite-horizon LQR gain
+    def calculate_K(self, A: np.ndarray, B: np.ndarray, Q: np.ndarray, R: np.ndarray) -&gt; tuple[np.ndarray, np.ndarray]:
+        P = solve_continuous_are(A, B, Q, R)
+        K = np.linalg.inv(R) @ B.T @ P
+        return P, K
+    # Calculates the discrete infinite-horizon LQR gain
+    def calculate_K_d(self, A_d: np.ndarray, B_d: np.ndarray, Q: np.ndarray, R: np.ndarray) -&gt; tuple[np.ndarray, np.ndarray]:
+        P_d = solve_discrete_are(A_d, B_d, Q, R)
+        K_d = np.linalg.inv(R + B_d.T @ P_d @ B_d) @ (B_d.T @ P_d @ A_d)
+        return P_d, K_d
+    # Calculates the discrete finite-horizon LQR gains along a trajectory
+    def calculate_finite_K_ds(self, A_ds: np.ndarray, B_ds: np.ndarray, Q: np.ndarray, R: np.ndarray) -&gt; tuple[np.ndarray, np.ndarray]:
+        P_d_last, K_d_last = self.calculate_K_d(A_ds[-1], B_ds[-1], Q, R)
+        K_ds = np.zeros((A_ds.shape[0], K_d_last.shape[0], K_d_last.shape[1]))
+        K_ds[-1] = K_d_last
+        P_ds = np.zeros((A_ds.shape[0], P_d_last.shape[0], P_d_last.shape[1]))
+        P_ds[-1] = P_d_last
+        for k in range(A_ds.shape[0]-2, -1, -1):
+            K_ds[k] = np.linalg.inv(R + B_ds[k].T @ P_ds[k+1] @ B_ds[k]) @ (B_ds[k].T @ P_ds[k+1] @ A_ds[k])
+            P_ds[k] = A_ds[k].T @ P_ds[k+1] @ A_ds[k] - (A_ds[k].T @ P_ds[k+1] @ B_ds[k]) @ K_ds[k] + Q
+        return P_ds, K_ds
+    # Calculates the feedback control
+    def feedback(self, K: np.ndarray, error: np.ndarray) -&gt; np.ndarray:
+        u = error @ K.T 
+        return u
+</code></pre>
+<h2>Result</h2>
+<p>Using the aforementioned control scheme, a trajectory was generated and the feedback gains were calculated. The system was simulated with a time step of 0.01 seconds and two poles.</p>
+<p><figure><img src="../../images/cart-pole/de645fa5-80f4-401d-abcd-7d0c1b54e8b3.gif" alt=""/></figure>
+</p>
+<p>And it works very well! Granted, this is simulated without any process or measurement noise, but it is looking very promising so far! Below the position of the cart and the input voltage are graphed throughout the swing-up maneuver.</p>
+<p><figure><img src="../../images/cart-pole/17bd405b-db25-4689-bb4b-2a3aa4bd85d1.png" alt=""/></figure>
+</p>
+<p><figure><img src="../../images/cart-pole/42fb47ac-b8da-460e-987f-f8109fb41863.png" alt=""/></figure>
+</p>
+<h2>Future Development</h2>
+<p>Next up is to optimize the speed of the code as the trajectory solver and the linearization steps are pretty slow at the moment. For the trajectory solver, SciPy will be switched out to GEKKO. For the linearization, a numerical solution will hopefully be used instead.</p>
+<p>I am currently developing the physical system with a friend and we are switching out the DC motor for a stepper motor as the balancing act needs high precision. Later on, process and measurement noise will be added to the simulation along with an observer using a Kalman filter. But that's it for now, thank you for reading!</p>
+<h3>Next part - Fast Optimization using CasADi with Opti</h3>
+<h3><a href="https://blog.sackarias.se/trajectory-optimization-using-direct-collocation">Previous part - Trajectory Optimization using Direct Collocation</a></h3>
+
+                </div>
+            </article>
+        </main>
+    </div>
+    <footer class="site-footer">
+        <p>© 2026 Sackarias Lunman</p>
+    </footer>
+</div>
+</body>
+</html>

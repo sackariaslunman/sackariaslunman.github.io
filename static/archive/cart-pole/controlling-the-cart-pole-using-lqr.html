@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Controlling the Cart-Pole using LQR</title>
+<style>
+/* Old-school blog layout: plain grey page, bordered white box, underlined links, no tracking or shadows. No remote fonts. */
+:root {
+    font-family: Verdana, Arial, sans-serif;
+    color: #333333;
+    background-color: #8f9488;
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.2  0 0 0 0 0.25  0 0 0 0 0.2  0 0 0 0.35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 9px);
+    font-synthesis: none;
+    --paper: #ffffff;
+    --ink: #222222;
+    --muted: #666666;
+    --accent: #005c31;
+    --accent-dark: #003d20;
+    --rule: #bbbbbb;
+    --wash: #eeeeea;
+    --title: Georgia, 'Times New Roman', serif;
+    --sans: Verdana, Arial, sans-serif;
+    --mono: Consolas, 'Courier New', monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-size: 13px; line-height: 1.6; }
+::selection { background: #d8e4d3; color: #182d23; }
+a { color: var(--accent); text-decoration: underline; }
+a:hover { color: var(--accent-dark); }
+a:focus-visible, button:focus-visible { outline: 1px dotted var(--accent); outline-offset: 2px; }
+main:focus { outline: none; }
+button, input { font: inherit; }
+h1, h2, h3, p, figure { margin: 0; }
+h1, h2, h3 { font-family: var(--title); font-weight: bold; line-height: 1.25; }
+h1 { font-size: 26px; color: var(--ink); }
+h2 { font-size: 19px; }
+h3 { font-size: 16px; }
+img, svg { max-width: 100%; }
+
+.site-shell { max-width: 960px; margin: 16px auto; background: var(--paper); border: 1px solid #555555; }
+
+.site-header { position: relative; overflow: hidden; text-align: center; padding: 56px 30px 44px; border-bottom: 1px solid var(--rule); background: #4a5246; }
+.site-title { position: relative; z-index: 1; display: inline-block; font-family: var(--title); font-size: 40px; font-weight: bold; color: #ffffff; text-shadow: 1px 2px 3px rgba(0, 0, 0, 0.6); }
+.site-title:hover { color: #f2f2e6; }
+.site-tagline { position: relative; z-index: 1; margin-top: 4px; font: italic 13px/1.5 var(--title); color: #f2f2e6; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.6); }
+
+.main-nav { display: flex; justify-content: center; gap: 0; padding: 4px 0; background: #e6e8e1; border-bottom: 1px solid var(--rule); }
+.main-nav a { display: flex; align-items: center; min-height: 30px; padding: 0 14px; color: var(--accent); font: bold 13px/1 var(--sans); text-decoration: underline; }
+.main-nav a + a { border-left: 1px solid var(--rule); }
+.main-nav a:hover { color: var(--accent-dark); }
+.main-nav a[aria-current='page'] { color: var(--ink); text-decoration: none; }
+
+.content-grid { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; padding: 24px 28px 18px; }
+main { min-width: 0; min-height: 60vh; }
+.sidebar { font: 12px/1.6 var(--sans); color: var(--muted); border-left: 1px dotted var(--rule); padding-left: 22px; }
+.widget { margin-bottom: 22px; }
+.widget-title { font: bold 13px/1.3 var(--sans); color: var(--ink); margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+.widget p { margin-bottom: 8px; }
+.widget-list { list-style: square; margin: 0; padding-left: 18px; }
+.widget-list li { padding: 2px 0; }
+
+.site-footer { border-top: 1px solid var(--rule); padding: 12px 28px 14px; text-align: center; font: 11px/1.6 var(--sans); color: var(--muted); }
+
+.skip-link { position: fixed; top: 8px; left: 8px; padding: 6px 12px; background: var(--ink); color: white; z-index: 10; transform: translateY(-180%); font-family: var(--sans); }
+.skip-link:focus { transform: translateY(0); }
+
+.eyebrow { display: block; font: 11px/1.6 var(--sans); color: var(--muted); }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font: 11px/1.6 var(--sans); }
+.badge { display: inline-block; padding: 0 4px; border: 1px solid #999999; color: #444444; font: 10px/1.5 var(--sans); }
+.inline-link { font: 13px/1.5 var(--sans); }
+
+.page-title { padding-bottom: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
+.page-title h1 { font-size: 26px; }
+
+.section-label { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; border-bottom: 1px solid var(--rule); padding-bottom: 4px; margin-bottom: 16px; }
+.section-label h2 { font: bold 14px/1.3 var(--sans); }
+
+.post-list { list-style: none; margin: 0; padding: 0; }
+.post-entry { padding: 0 0 18px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
+.post-entry:last-child { border-bottom: none; }
+.post-entry h2 { font-size: 20px; margin: 4px 0 6px; }
+.post-entry h2 a { color: var(--ink); }
+.post-entry p { font-size: 13px; color: var(--muted); max-width: 620px; }
+.post-entry .inline-link { margin-top: 6px; display: inline-block; }
+
+.prose { max-width: 650px; font: 15px/1.7 Georgia, 'Times New Roman', serif; }
+.prose p + p { margin-top: 14px; }
+.prose h2 { margin: 30px 0 12px; font-size: 20px; }
+.prose h3 { margin: 22px 0 10px; }
+.prose ul { padding-left: 22px; }
+.prose li + li { margin-top: 6px; }
+.prose blockquote { margin: 22px 0; padding: 10px 16px; border-left: 3px solid #999999; background: var(--wash); color: #333333; font-style: italic; }
+.prose code { font-family: var(--mono); font-size: 0.85em; background: var(--wash); padding: 0 3px; }
+.prose figure { margin: 24px 0; }
+.prose figcaption { font: 11px/1.6 var(--sans); color: var(--muted); margin-top: 8px; }
+
+@media (max-width: 800px) {
+    .content-grid { grid-template-columns: 1fr; gap: 22px; padding: 20px 18px 14px; }
+    .sidebar { border-left: none; padding-left: 0; border-top: 1px dotted var(--rule); padding-top: 16px; }
+    .site-header { padding: 20px 18px 14px; }
+    .site-title { font-size: 32px; }
+    .site-footer { padding-inline: 18px; }
+}
+@media (max-width: 560px) {
+    .site-shell { margin: 0; border-width: 0; }
+    .main-nav a { padding: 0 8px; font-size: 12px; }
+    .site-title { font-size: 26px; }
+    h1 { font-size: 22px; }
+    .post-entry h2 { font-size: 18px; }
+}
+@media print {
+    :root { background: white; color: black; }
+    .site-shell { max-width: none; margin: 0; border: none; }
+    .main-nav, .sidebar, .site-footer, .skip-link { display: none; }
+    .content-grid { display: block; padding: 0; }
+    a { color: inherit; }
+    h2, h3 { break-after: avoid; }
+}
+
+.content-grid { grid-template-columns: minmax(0, 1fr); }
+.prose { max-width: none; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="site-shell">
+    <header class="site-header">
+        <p class="site-title">Sackarias' Technical Blog</p>
+    </header>
+    <div class="content-grid">
+        <main id="main-content" tabindex="-1">
+            <article class="post" id="controlling-the-cart-pole-using-lqr">
+                <p class="dateline">June 1, 2023 · 8 min read</p>
+                <h2 class="post-title">Controlling the Cart-Pole using LQR</h2>
+                <div class="post-body prose">
+<figure><img src="../../images/cart-pole/4a01c384-7c4a-4aa7-a230-c035cfe9a723.gif" alt="Controlling the Cart-Pole using LQR"/></figure>
+<p>Hi! Today's topic: Full-state feedback control. What is it? How do we optimize it? Can we do better? On the bullet-point list of new things: linearization, minimizing cost and LQR.</p>
+<p>By the way, if you want to have a deeper look into the code, visit the GitHub repository! <a href="https://github.com/sackariaslunman/inverted-pendulum">https://github.com/sackariaslunman/inverted-pendulum</a></p>
+<h2><strong>Linearizing the Cart-Pole</strong></h2>
+<p>Controlling the cart-pole will not be easy; the system has non-linear dynamics. Worse yet, when you add more poles to the cart, the dynamics also become chaotic. Most basic controllers (that I have a sliver of knowledge in designing) operate with linear dynamics. To use a linear controller on a non-linear system you need to approximate dynamics in a way that makes them linear.</p>
+<p><figure><img src="../../images/cart-pole/16cad838-bc3f-4d9a-a51e-737132d4b3fe.avif" alt=""/></figure>
+</p>
+<p>To do this we can make some assumptions about our system, starting with that when we start our controller, we let go of the pole in the upright position, i.e. the angle <em>θ</em> is 0. We also assume then assume that our controller will be able to control this well so that the cart's velocity <em>dx</em> and the angular velocity <em>dθ</em> are 0. We also assume that the cart starts at some arbitrary position <em>x</em> which we also set to 0.</p>
+<p>Using our new initial conditions it is now possible to approximate the linear dynamics at this specific point, where <em>x</em>, <em>dx</em>, <em>θ</em> and <em>dθ</em> are all 0, using a method called linearization. Since we used <em>x</em> to denote the cart's position I will denote the full state as a bold <strong><em>x</em></strong>. In its non-linear form <strong><em>x</em></strong> changes based on a non-linear function <strong><em>f</em></strong> that depends on the current state and a control signal vector <strong><em>u</em></strong>.</p>
+<p><figure><img src="../../images/cart-pole/7ebfbda4-3c96-44f0-920c-6a5e9d87e46e.png" alt=""/></figure>
+</p>
+<p>Using linearization, the approximated linear dynamics can be described using a matrix <em>A</em> that describes how each variable changes based on itself and the other variables in the full state. Each variable also changes based on <strong><em>u</em></strong> which is described in the <em>B</em> matrix. Here I've denoted the linearized full-state and control vector as Δ<strong><em>x</em></strong> and Δ<strong><em>u</em></strong> respectively. So how do we calculate <em>A</em> and <em>B</em>?</p>
+<p><figure><img src="../../images/cart-pole/d384a024-5041-4b2d-8fc6-bc7631a024fd.png" alt=""/></figure>
+</p>
+<p>As you can see, it's quite a handful to do by hand, especially when you have many states; the number of elements has complexity O(<em>n</em>^2) where <em>n</em> is the number of states. Basically, the <em>A</em> and <em>B</em> matrices together describe the "tangent" of how the state variables change at a specific state <strong><em>x0</em></strong> and control state <strong><em>u0</em></strong>.</p>
+<p>In our case, <strong><em>x0</em></strong> should be chosen to be where the pole is balanced, i.e. the upright position where all variables are 0. Likewise, when the pole is balanced the control signal shouldn't need to fire so <strong><em>u0</em></strong> is also 0.</p>
+<p><figure><img src="../../images/cart-pole/9ee4ad6e-ab01-4964-bde7-0a03ebbf6f53.png" alt=""/></figure>
+</p>
+<p>And this is just the case with one pole! Luckily, I've already calculated these matrices for an arbitrary number of poles. I'm not going to show the final equations since they are disgustingly huge.</p>
+<h2>Control using Full-State Feedback</h2>
+<p>So, how do we control a system that is described using a linear state space model? That's where the Full-State Feedback, or FSFB, regulator comes in. It is ridiculously simple; way simpler than PID controllers if you've played around with those. I watched <a href="https://www.youtube.com/watch?v=1zIIcYfp5QA&amp;t=0s">Christoper Lum's lecture on FSFB control</a> and I can happily recommend the <a href="https://www.youtube.com/playlist?list=PLxdnSsBqCrrF9KOQRB9ByfB0EUMwnLO9o">entire series of lectures.</a></p>
+<p>To make the most basic type of FSFB regulator, we need to assume that every variable in our state is observable. The observable variables can be described as a subset of <strong><em>x</em></strong> called <strong><em>y</em></strong> and their dependence on <strong><em>u</em></strong>. I've omitted the deltas in the figure below.</p>
+<p><figure><img src="../../images/cart-pole/05dbe9dd-64dd-4b3e-bb0d-2cf8e56a66e0.png" alt=""/></figure>
+</p>
+<p>In our case, C becomes the identity matrix of size <em>n</em> by <em>n</em> where <em>n</em> is the number of variables in our state. For our system, the observable state does not depend on the control so <em>D</em> becomes 0, or more specifically, a column vector of size <em>n</em> by 1 where all elements are 0.</p>
+<p>Finally, using this knowledge we can design our regulator. Since we can observe every variable at each time step, if we can set a proportional gain for each variable, and the system is controllable, then we can control the entire state. Yes, that's it. Just a proportional gain that we will call <em>K</em>. We will design our control <strong><em>u</em></strong> to be equal to -<em>K</em>*<strong><em>y</em></strong>.</p>
+<p><figure><img src="../../images/cart-pole/682ab2c8-16d4-4fce-a672-264e54aa6d3e.png" alt=""/></figure>
+</p>
+<p><figure><img src="../../images/cart-pole/1c1d46d8-5d90-4bc5-99bf-698fdb49d3a3.png" alt=""/></figure>
+</p>
+<p>Optimal control relies heavily on the concepts of system controllability and observability. It's not the goal of this article to explain those concepts but I've provided some links. You can also watch <a href="https://www.youtube.com/playlist?list=PLxdnSsBqCrrF9KOQRB9ByfB0EUMwnLO9o">Christopher Lum's lectures</a>.</p>
+<h2>Optimizing the FSFB regulator using LQR</h2>
+<p>After modeling our FSFB regulator we are left with one question: how do we optimize the gain <em>K</em>? This is where LQR, or the <a href="https://en.wikipedia.org/wiki/Linear%E2%80%93quadratic_regulator">Linear-quadratic regulator</a>, comes in. LQR tries to optimize <em>K</em> based on how <em>"costly"</em> the different variables in our state are. For our cart-pole, a costly variable might be <em>θ</em>. We might want to make this 0 as fast as possible and worry about the other variables later. Using LQR, we can specify that <em>θ</em> is more costly than the others and then optimize our controller based on these criteria.</p>
+<p><figure><img src="../../images/cart-pole/176eb57a-73ce-4c96-bf36-b7dc63a1471b.png" alt=""/></figure>
+</p>
+<p><em>K</em> is optimized using the above equation. The costs of the different state variables are specified on the diagonal of the diagonal matrix <em>Q</em>. The costs of the control signals are likewise specified in the <em>R</em> matrix in the same manner.</p>
+<p>As you can see, <em>K</em> is not included in the equation. To solve for <em>K</em> you use something called the <a href="https://en.wikipedia.org/wiki/Algebraic_Riccati_equation">continuous-time algebraic Ricatti equation</a> or CARE. You can look it up if you want but in Python, it can be solved by using SciPy and NumPy.</p>
+<pre><code>import numpy as np
+from scipy.linalg import solve_continuous_are
+S = solve_continuous_are(A, B, Q, R) # S is the solution for CARE
+K = np.linalg.inv(R) @ B.T @ S # how to calculate K using S
+</code></pre>
+<p>And that's it, two rows of code! Pretty simple if you ask me.</p>
+<h2>Implementing the controller</h2>
+<p>To implement controllers in Python there's already a library that you can use called <a href="https://python-control.readthedocs.io/en/0.9.3.post2/">python-control</a> which I highly recommend. However, since I want to learn all of this from scratch, I've opted for making my own Full-state Feedback regulator class called <code>FSFB</code>. You can have a look at the code below.</p>
+<pre><code>from scipy.signal import cont2discrete
+import numpy as np
+class FSFB:
+    def __init__(self, A, B, C, D, dt: float):
+        self.A = A
+        self.B = B
+        self.C = C
+        self.D = D
+        self.dt = dt
+        self.discretize()
+    def discretize(self):
+        dlti = cont2discrete((self.A,self.B,self.C,self.D),self.dt)
+        self.A_d = np.array(dlti[0])
+        self.B_d = np.array(dlti[1])
+</code></pre>
+<p>What I haven't yet explained is discretization and the <code>discretize</code> method. Since our computers work with zeros and ones, we have to adapt our linear model to work in discrete time rather than continuous time. The function <code>cont2discrete</code> takes in <code>A</code> and <code>B</code> (as well as <code>C</code> and <code>D</code>, but they stay the same after discretization) and calculates their discrete counterparts <code>A_d</code> and <code>B_d</code> based on the time step <code>dt</code>.</p>
+<p>I've also made a subclass of <code>FSFB</code> called <code>LQR</code> that implements a method that calculates the gain <em>K</em> called <code>K_lqr</code> using <em>CARE</em> and its discrete counterpart using <em>DARE</em>. There's also the method <code>calculate_K_r</code> which calculates the gain <code>K_r</code> which lets the controller follow a reference signal <code>r</code>, which I won't go into detail about in this article. Finally, the feedback methods take in the current state and reference signal and calculate the next control signal.</p>
+<pre><code>from scipy.linalg import solve_continuous_are, solve_discrete_are
+class LQR(FSFB):
+    def calculate_K_lqr(self, Q, R):
+        self.Q = Q
+        self.R = R
+        S = solve_continuous_are(self.A, self.B, Q, R)
+        S_d = solve_discrete_are(self.A_d, self.B_d, Q, R)
+        self.K_lqr = np.linalg.inv(R) @ self.B.T @ S
+        self.K_lqr_d = np.linalg.inv(R + self.B_d.T @ S_d @ self.B_d) @ (self.B_d.T @ S_d @ self.A_d)
+    def calculate_K_r(self):
+        K_r = np.true_divide(1, self.D + self.C @ np.linalg.inv(-self.A + self.B @ self.K_lqr) @ self.B)
+        K_r[K_r == np.inf] = 0
+        K_r = np.nan_to_num(K_r)
+        self.K_r = K_r.T
+        K_r_d = np.true_divide(1, self.D + self.C @ np.linalg.inv(np.eye(self.A_d.shape[0]) - self.A_d + self.B_d @ self.K_lqr_d) @ self.B_d)      
+        K_r_d[K_r_d == np.inf] = 0
+        K_r_d = np.nan_to_num(K_r_d)
+        self.K_r_d = K_r_d.T
+    def feedback(self, state, r):
+        u = self.K_r @ r - self.K_lqr @ state
+        return u
+    def feedback_d(self, state, r):
+        u_d = self.K_r_d @ r - self.K_lqr_d @ state
+        return u_d
+</code></pre>
+<h2>Regulating the Cart-Pole</h2>
+<p>Finally! Using the environment that we set up in the last article and our new <code>LQR</code> class we can now regulate the cart-pole. I'm using a <em>Q</em> with ones on the diagonal and <em>R</em> containing a single element 0.1 for <em>Va.</em> The initial conditions are <em>x</em> = -0.4, <em>dx</em> = 0, <em>θ</em> = 45° and <em>dθ</em> = 0. The reference signal, or goal, is <em>x</em> = 0.1, <em>dx</em> = 0, <em>θ</em> = 0° and <em>dθ</em> = 0. And... go!</p>
+<p><figure><img src="../../images/cart-pole/3b957525-077d-4524-97cb-04a8672b084e.gif" alt=""/></figure>
+</p>
+<p>Woohoo! Let's add another pole. Adding another pole makes the system even more unstable so the starting angles for both poles will be 30° to ensure that our controller can regulate the system. And... go!</p>
+<p><figure><img src="../../images/cart-pole/9cccc2c3-2bbd-4c52-bc50-d5dd83a4d34b.gif" alt=""/></figure>
+</p>
+<h2>Flaws</h2>
+<p>LQR works great if you can measure all state variables accurately. In real life, this is almost certainly impossible. There's always some noise in the system dynamics and measurements, and often you can't measure the entire state. That's where the Kalman filter and LQG control come in which we will have a look at next time.</p>
+<p>We are also regulating an unrealistic system. Right now, the motor draws upwards of 2400 Watts: not ideal. To simulate a more realistic system, a good idea could be to do some system identification on the physical model when that has been built. But for now, we'll have to stick with the current system parameters.</p>
+<h2>Next up</h2>
+<p>I'll look into implementing a Kalman filter and combining it with LQR control to create an LQG controller. I've also read <a href="https://danielpiedrahita.wordpress.com/portfolio/cart-pole-control/">Daniel Piedrahita's article</a> where he talks about regulating a cart-pole using exciting stuff like LQR-Trees and trajectory planning which I will have a look at later on!</p>
+<p>Also, the motor driver for the physical model has arrived, so I'll get busy building that too!</p>
+<h3>Next part - Trajectory Optimization using Direct Collocation</h3>
+<h3><a href="https://blog.sackarias.se/making-a-cart-pole-test-environment">Previous part - Making a Cart-Pole test environment</a></h3>
+
+                </div>
+            </article>
+        </main>
+    </div>
+    <footer class="site-footer">
+        <p>© 2026 Sackarias Lunman</p>
+    </footer>
+</div>
+</body>
+</html>

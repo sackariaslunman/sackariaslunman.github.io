@@ -4,7 +4,7 @@
         title: 'The Hudson River School',
         category: 'Ramble',
         date: '2026-11-28',
-        excerpt: "I have an announcement! I'm starting my PhD in Theoretical Biophysics at the Technical University of Munich (or TUM for short). Technically it's a ..."
+        excerpt: "I have an announcement! I'm starting my PhD in Theoretical Biophysics at the Technical University of Munich (or TUM for short). Technically it's a..."
     };
 </script>
 
